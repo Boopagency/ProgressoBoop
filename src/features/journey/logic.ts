@@ -423,3 +423,48 @@ export function daysLabel(count: number): string {
 export function lateLabel(count: number): string {
   return count === 1 ? "1 dia de atraso" : `${count} dias de atraso`
 }
+
+/* ------------------------------------------------------------------ */
+/* Mapa do processo                                                    */
+/* ------------------------------------------------------------------ */
+
+/** Onde a etapa fica na linha do tempo do mapa, na unidade da fase. */
+export interface MapSlot {
+  step: JourneyStepDef
+  /** Começa onde termina a última etapa que vence antes dela (0 = começo da fase). */
+  start: number
+  end: number
+}
+
+/** O prazo da etapa como número: dias úteis da fase ou dia do mês (o enésimo dia útil vira ~dia corrido). */
+function targetValue(step: JourneyStepDef, mode: JourneyMode): number {
+  const target = step.target
+  if (target.kind === "business_days") return mode === "compact" ? target.compact : target.full
+  if (target.kind === "month_day") return target.day
+  return Math.round((target.day * 7) / 5)
+}
+
+/**
+ * A fase como linha do tempo: cada etapa vai do fim da última etapa que
+ * vence antes dela até o próprio prazo (etapas em paralelo ficam lado a
+ * lado). `unit` diz se a escala é de dias úteis da fase ou do mês.
+ */
+export function mapSlots(def: JourneyPhaseDef, mode: JourneyMode): { slots: MapSlot[]; span: number; unit: "business_day" | "month_day" } {
+  const ends = def.steps.map((step) => targetValue(step, mode))
+  const slots = def.steps.map((step, index) => {
+    const end = targetValue(step, mode)
+    const earlier = ends.slice(0, index).filter((value) => value < end)
+    return { step, start: earlier.length > 0 ? Math.max(...earlier) : 0, end }
+  })
+  const unit = def.steps.some((step) => step.target.kind !== "business_days") ? "month_day" : "business_day"
+  return { slots, span: unit === "month_day" ? 31 : Math.max(1, ...ends), unit }
+}
+
+/** O prazo da etapa em palavras, para o mapa ("Dia útil 3", "Dia 18 do mês", "10º dia útil do mês"). */
+export function targetLabel(step: JourneyStepDef, mode: JourneyMode): string {
+  const target = step.target
+  if (target.kind === "month_day") return `Dia ${target.day} do mês`
+  if (target.kind === "month_business_day") return `${target.day}º dia útil do mês`
+  const value = mode === "compact" ? target.compact : target.full
+  return value === 0 ? "No 1º dia" : `Dia útil ${value}`
+}

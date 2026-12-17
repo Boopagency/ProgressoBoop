@@ -1106,6 +1106,11 @@ Cada cliente anda por **linhas de serviço** (social media e tráfego pago; site
 Renovação (→ Saída)**, com as etapas do processo oficial da Boop (SOCIAL 00 a
 07, nos Processos).
 
+- **Mapa** (`journey-map.tsx`, visão "Mapa" da tela Jornada): desenha o
+  catálogo como fluxo de fases e linha do tempo por fase. A posição de cada
+  etapa vem de `mapSlots` (`logic.ts`: do fim da última etapa que vence antes
+  até o prazo; o enésimo dia útil do mês vira ~dia corrido) e o texto do
+  prazo de `targetLabel`. Não lê o banco além das jornadas que a tela já tem.
 - **Catálogo no código** (`src/features/journey/catalog.ts`): fases, etapas,
   quem age (Boop ou cliente), prazo-alvo (dias úteis desde o começo da fase,
   com compacto e completo no onboarding social; dia do mês ou enésimo dia útil

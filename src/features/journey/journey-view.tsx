@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ClientMark } from "@/features/content/post-meta"
 import { JOURNEY_PHASE_LABEL, JOURNEY_PHASES, type JourneyLine, type JourneyPhase } from "@/features/journey/catalog"
+import { JourneyMap } from "@/features/journey/journey-map"
 import { ActorPill, LineBadge, StepClock } from "@/features/journey/journey-ui"
 import {
   evaluateJourney,
@@ -27,7 +28,7 @@ import { useWorkspace } from "@/features/workspace/workspace-provider"
 import type { DateKey } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-export type JourneyViewMode = "board" | "list"
+export type JourneyViewMode = "board" | "list" | "map"
 
 const ALL = "all"
 
@@ -40,7 +41,9 @@ const ATTENTION_LABEL: Partial<Record<JourneyAttention, string>> = {
 /**
  * Tela Jornada: todos os clientes por fase e etapa, em quadro ou lista, com a
  * linha de serviço, há quantos dias está na etapa e o atraso. O que pede
- * ação vem primeiro. Filtro por linha e por responsável.
+ * ação vem primeiro. Filtro por linha e por responsável. A visão "Mapa"
+ * desenha o processo inteiro (fases, etapas, prazos e portões) e onde cada
+ * cliente está nele (`JourneyMap`).
  */
 export function JourneyView({
   journeys,
@@ -90,29 +93,33 @@ export function JourneyView({
       />
 
       <PageToolbar>
-        <SegmentedControl
-          aria-label="Linha de serviço"
-          value={line}
-          onValueChange={setLine}
-          options={[
-            { value: ALL, label: "Todas" },
-            { value: "social", label: "Social" },
-            { value: "traffic", label: "Tráfego" },
-          ]}
-        />
-        <Select value={owner} onValueChange={setOwner}>
-          <SelectTrigger aria-label="Responsável" className="h-10 w-auto min-w-40 rounded-full shadow-none">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent position="popper" align="start">
-            <SelectItem value={ALL}>Todos os responsáveis</SelectItem>
-            {ownerOptions.map((profile) => (
-              <SelectItem key={profile.id} value={profile.id}>
-                {firstName(profile.full_name)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {mode === "map" ? null : (
+          <>
+            <SegmentedControl
+              aria-label="Linha de serviço"
+              value={line}
+              onValueChange={setLine}
+              options={[
+                { value: ALL, label: "Todas" },
+                { value: "social", label: "Social" },
+                { value: "traffic", label: "Tráfego" },
+              ]}
+            />
+            <Select value={owner} onValueChange={setOwner}>
+              <SelectTrigger aria-label="Responsável" className="h-10 w-auto min-w-40 rounded-full shadow-none">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper" align="start">
+                <SelectItem value={ALL}>Todos os responsáveis</SelectItem>
+                {ownerOptions.map((profile) => (
+                  <SelectItem key={profile.id} value={profile.id}>
+                    {firstName(profile.full_name)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </>
+        )}
         <SegmentedControl
           aria-label="Modo de ver"
           value={mode}
@@ -120,68 +127,75 @@ export function JourneyView({
           options={[
             { value: "board", label: "Quadro" },
             { value: "list", label: "Lista" },
+            { value: "map", label: "Mapa" },
           ]}
           className="ml-auto"
         />
       </PageToolbar>
 
-      <PageBody>
-        <StatGrid
-          items={[
-            { label: "Pedem ação", value: needAction.length, hint: "atraso, fase pronta ou renovação", accent: needAction.length > 0 },
-            { label: "Atrasadas", value: late.length, hint: "passaram do prazo-alvo", alert: late.length > 0 },
-            { label: "Com o cliente", value: withClient.length, hint: "esperando o cliente agir" },
-            { label: "Na jornada", value: statuses.length, unit: statuses.length === 1 ? "linha" : "linhas", hint: `${outside.length} fora da jornada` },
-          ]}
-        />
+      {mode === "map" ? (
+        <PageBody>
+          <JourneyMap statuses={statuses} />
+        </PageBody>
+      ) : (
+          <PageBody>
+            <StatGrid
+              items={[
+                { label: "Pedem ação", value: needAction.length, hint: "atraso, fase pronta ou renovação", accent: needAction.length > 0 },
+                { label: "Atrasadas", value: late.length, hint: "passaram do prazo-alvo", alert: late.length > 0 },
+                { label: "Com o cliente", value: withClient.length, hint: "esperando o cliente agir" },
+                { label: "Na jornada", value: statuses.length, unit: statuses.length === 1 ? "linha" : "linhas", hint: `${outside.length} fora da jornada` },
+              ]}
+            />
 
-        {active.length === 0 ? (
-          <EmptyPanel
-            icon={Route}
-            title="Nenhum cliente na jornada ainda"
-            action={
-              <Button className="gap-1.5" onClick={() => setStart({ clientId: null, lines: [] })}>
-                <Route />
-                Iniciar jornada
-              </Button>
-            }
-          >
-            Clientes novos entram sozinhos ao ganhar o negócio no Comercial. Quem já roda entra por “Iniciar jornada”, na fase em que está.
-          </EmptyPanel>
-        ) : statuses.length === 0 ? (
-          <EmptyPanel icon={Route} title="Ninguém com esse filtro" compact />
-        ) : mode === "board" ? (
-          <Board statuses={statuses} />
-        ) : (
-          <List statuses={statuses} />
-        )}
-
-        {outside.length > 0 ? (
-          <section aria-labelledby="fora-da-jornada" className="space-y-3">
-            <SectionTitle id="fora-da-jornada" count={outside.length}>
-              Fora da jornada
-            </SectionTitle>
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {outside.map((client) => (
-                <li key={client.id} className="flex items-center gap-3 rounded-2xl border bg-card px-4 py-3">
-                  <ClientMark clientId={client.id} />
-                  <Link href={`/clientes/${client.id}`} className="min-w-0 flex-1 truncate text-[14px] font-medium text-foreground hover:underline">
-                    {client.name}
-                  </Link>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 shadow-none"
-                    onClick={() => setStart({ clientId: client.id, lines: missingLines([]) })}
-                  >
-                    Iniciar
+            {active.length === 0 ? (
+              <EmptyPanel
+                icon={Route}
+                title="Nenhum cliente na jornada ainda"
+                action={
+                  <Button className="gap-1.5" onClick={() => setStart({ clientId: null, lines: [] })}>
+                    <Route />
+                    Iniciar jornada
                   </Button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-      </PageBody>
+                }
+              >
+                Clientes novos entram sozinhos ao ganhar o negócio no Comercial. Quem já roda entra por “Iniciar jornada”, na fase em que está.
+              </EmptyPanel>
+            ) : statuses.length === 0 ? (
+              <EmptyPanel icon={Route} title="Ninguém com esse filtro" compact />
+            ) : mode === "board" ? (
+              <Board statuses={statuses} />
+            ) : (
+              <List statuses={statuses} />
+            )}
+
+            {outside.length > 0 ? (
+              <section aria-labelledby="fora-da-jornada" className="space-y-3">
+                <SectionTitle id="fora-da-jornada" count={outside.length}>
+                  Fora da jornada
+                </SectionTitle>
+                <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {outside.map((client) => (
+                    <li key={client.id} className="flex items-center gap-3 rounded-2xl border bg-card px-4 py-3">
+                      <ClientMark clientId={client.id} />
+                      <Link href={`/clientes/${client.id}`} className="min-w-0 flex-1 truncate text-[14px] font-medium text-foreground hover:underline">
+                        {client.name}
+                      </Link>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 shadow-none"
+                        onClick={() => setStart({ clientId: client.id, lines: missingLines([]) })}
+                      >
+                        Iniciar
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </PageBody>
+      )}
 
       <StartJourneyDialog target={start} today={today} onOpenChange={(open) => !open && setStart(null)} />
     </PageContainer>

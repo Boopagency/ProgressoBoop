@@ -139,3 +139,27 @@ test("parseJourneyRows ignora o que não é jornada", () => {
   assert.equal(rows[0].mode, "compact")
   assert.equal(rows[0].marks.length, 1)
 })
+
+test("mapa: etapas em paralelo começam na última que vence antes e o prazo vira texto", () => {
+  const entry = catalog.phaseDef("social", "entry")
+  const { slots, span, unit } = logic.mapSlots(entry, "full")
+  const byKey = Object.fromEntries(slots.map((slot) => [slot.step.key, slot]))
+  assert.equal(unit, "business_day")
+  assert.equal(span, 3)
+  assert.deepEqual([byKey.deal_won.start, byKey.deal_won.end], [0, 0])
+  assert.deepEqual([byKey.contract_signed.start, byKey.contract_signed.end], [0, 2])
+  assert.deepEqual([byKey.first_payment.start, byKey.first_payment.end], [2, 3])
+  assert.deepEqual([byKey.owner_defined.start, byKey.owner_defined.end], [0, 1])
+
+  const onboarding = catalog.phaseDef("social", "onboarding")
+  assert.equal(logic.mapSlots(onboarding, "compact").span, 10)
+  assert.equal(logic.mapSlots(onboarding, "full").span, 25)
+
+  const ongoing = logic.mapSlots(catalog.phaseDef("social", "ongoing"), "full")
+  assert.equal(ongoing.unit, "month_day")
+  assert.equal(ongoing.slots.find((slot) => slot.step.key === "monthly_report").end, 14)
+
+  assert.equal(logic.targetLabel(byKey.deal_won.step, "full"), "No 1º dia")
+  assert.equal(logic.targetLabel(byKey.first_payment.step, "full"), "Dia útil 3")
+  assert.equal(logic.targetLabel(ongoing.slots.find((slot) => slot.step.key === "all_scheduled").step, "full"), "Dia 18 do mês")
+})

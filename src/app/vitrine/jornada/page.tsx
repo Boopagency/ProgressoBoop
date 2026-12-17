@@ -23,7 +23,7 @@ function Page() {
   const today = todayKey()
   return (
     <VitrineB active="/jornada">
-      <JourneyView journeys={vjJourneys(today)} today={today} initialMode={params.get("ver") === "lista" ? "list" : "board"} />
+      <JourneyView journeys={vjJourneys(today)} today={today} initialMode={params.get("ver") === "lista" ? "list" : params.get("ver") === "mapa" ? "map" : "board"} />
     </VitrineB>
   )
 }

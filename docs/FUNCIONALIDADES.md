@@ -1331,6 +1331,15 @@ naquele aparelho, e tudo continua em Minha conta. No computador, não aparece.
   atual, quem age (Boop ou cliente), há quantos dias está nela e o atraso em
   vermelho. O que pede ação vem primeiro. Filtros por linha e por
   responsável. Embaixo, os clientes fora da jornada, com "Iniciar".
+- **Mapa do processo** (`/jornada?ver=mapa`): o processo inteiro desenhado,
+  do contrato e do pagamento até o 1º post e o ciclo de todo mês. No alto, as
+  fases em fluxo (com quantos clientes estão em cada uma) e quanto tempo vai
+  do contrato ao 1º post; embaixo, a fase escolhida como linha do tempo:
+  cada etapa numa barra até o prazo (dias úteis da fase ou dia do mês), em
+  azul o que é da Boop e em cinza o que é do cliente, os portões em losango,
+  o que marca sozinho e os clientes parados em cada etapa (com o anel
+  vermelho se atrasados). Troca entre Social e Tráfego e, no Social, entre o
+  onboarding completo e o compacto.
 - **Barra na ficha do cliente:** a trilha de fases, a etapa atual, o que falta
   e os botões **Feita**, **Não se aplica** (portão não pode) e **Reabrir**,
   com quem marcou e quando. As etapas do briefing têm "Abrir briefing".

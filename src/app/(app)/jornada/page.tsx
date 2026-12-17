@@ -12,5 +12,5 @@ export default async function JourneyPage(props: PageProps<"/jornada">) {
   const state = await getJourneys()
   // Antes da migration, a tela não existe.
   if (!state.available) notFound()
-  return <JourneyView journeys={state.journeys} today={todayKey()} initialMode={searchParams.ver === "lista" ? "list" : "board"} />
+  return <JourneyView journeys={state.journeys} today={todayKey()} initialMode={searchParams.ver === "lista" ? "list" : searchParams.ver === "mapa" ? "map" : "board"} />
 }

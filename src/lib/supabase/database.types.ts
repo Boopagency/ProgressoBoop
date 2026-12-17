@@ -2896,6 +2896,81 @@ export type Database = {
           },
         ]
       }
+      studio_generations: {
+        Row: {
+          batch_id: string
+          client_id: string | null
+          cost_usd: number | null
+          created_at: string
+          created_by: string
+          drive_file_id: string | null
+          drive_status: string | null
+          drive_url: string | null
+          endpoint: string
+          error: string | null
+          id: string
+          mode: string
+          model: string
+          output_expires_at: string | null
+          output_url: string | null
+          params: Json
+          preset: string | null
+          prompt: string
+          reference_paths: string[]
+          request_id: string | null
+          status: Database["public"]["Enums"]["studio_status"]
+          updated_at: string
+        }
+        Insert: {
+          batch_id: string
+          client_id?: string | null
+          cost_usd?: number | null
+          created_at?: string
+          created_by?: string
+          drive_file_id?: string | null
+          drive_status?: string | null
+          drive_url?: string | null
+          endpoint: string
+          error?: string | null
+          id?: string
+          mode: string
+          model: string
+          output_expires_at?: string | null
+          output_url?: string | null
+          params?: Json
+          preset?: string | null
+          prompt?: string
+          reference_paths?: string[]
+          request_id?: string | null
+          status?: Database["public"]["Enums"]["studio_status"]
+          updated_at?: string
+        }
+        Update: {
+          batch_id?: string
+          client_id?: string | null
+          cost_usd?: number | null
+          created_at?: string
+          created_by?: string
+          drive_file_id?: string | null
+          drive_status?: string | null
+          drive_url?: string | null
+          endpoint?: string
+          error?: string | null
+          id?: string
+          mode?: string
+          model?: string
+          output_expires_at?: string | null
+          output_url?: string | null
+          params?: Json
+          preset?: string | null
+          prompt?: string
+          reference_paths?: string[]
+          request_id?: string | null
+          status?: Database["public"]["Enums"]["studio_status"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
       task_assignees: {
         Row: {
           profile_id: string
@@ -3927,6 +4002,13 @@ export type Database = {
         | "briefing_submitted"
         | "journey_alert"
       project_status: "planned" | "active" | "paused" | "done" | "canceled"
+      studio_status:
+        | "queued"
+        | "in_progress"
+        | "completed"
+        | "failed"
+        | "nsfw"
+        | "canceled"
       task_area:
         | "commercial"
         | "finance"
@@ -4204,6 +4286,14 @@ export const Constants = {
         "journey_alert",
       ],
       project_status: ["planned", "active", "paused", "done", "canceled"],
+      studio_status: [
+        "queued",
+        "in_progress",
+        "completed",
+        "failed",
+        "nsfw",
+        "canceled",
+      ],
       task_area: [
         "commercial",
         "finance",

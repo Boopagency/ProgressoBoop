@@ -1372,6 +1372,34 @@ A Central de Conteúdo: os posts de **todos os clientes juntos**.
   marcadas as frentes que ainda não têm tarefa. As tarefas aparecem em
   Tarefas, no Hoje e no Calendário; o painel da tarefa tem "ver post".
 
+### Studio (`/studio`)
+
+Geração de vídeos dos clientes pela API da Higgsfield (só no servidor).
+
+- **Painel de gerar** (como no app da Higgsfield): **Criar vídeo** (modelo
+  Seedance 2.5, Seedance 2.0, Kling 3.0 Pro ou Wan 2.7; referências de
+  imagem, vídeo e áudio, citadas no prompt com `@img1`, `@vid1`, `@aud1`),
+  **Editar** (editar ou estender um vídeo, com o Seedance 2.5) e **Efeitos**
+  (movimentos prontos da Boop em cima do Seedance 2.5, com Personagem, Local
+  e até 3 Produtos). Duração, formato, resolução e som mudam conforme o
+  modelo; de 1 a 4 vídeos por vez, com o custo estimado no botão.
+- **Regras** em `features/studio/logic.ts` (limites de cada modelo, montagem
+  do corpo do pedido, efeitos), com teste em `logic.test.mjs`. A API recusa
+  campo a mais: cada modelo manda só o que a documentação dele aceita.
+- **Fluxo:** a referência vai do navegador ao bucket privado `studio` por URL
+  assinada; ao gerar, o servidor assina links de 24 h para a Higgsfield, cria
+  uma linha em `studio_generations` por vídeo e manda o pedido (o id da linha
+  é a `Idempotency-Key`). Enquanto houver vídeo na fila, a tela chama
+  `refreshStudio` a cada 6 s, que consulta o status e envia **um** vídeo
+  pronto por vez para o Drive (marca `drive_status = uploading` antes, para
+  duas abas não enviarem o mesmo; um envio parado há 10 min é retomado).
+- **Drive:** OAuth com token de atualização (escopo `drive.file`: o app só
+  vê o que ele criou), pasta "Boop Studio/<cliente>" (ou "Geral"). O vídeo
+  passa pela memória do servidor (`maxDuration = 300` na página).
+- O link da Higgsfield vale 7 dias; depois disso, a galeria aponta para o
+  Drive. A menção `@img1 → [Image 1]` não é documentada pela Higgsfield
+  (troca só em `modelPrompt`).
+
 ### Indicadores (`/indicadores`)
 
 - Período (mês, trimestre ou ano, com setas) e comparação (período
@@ -2359,10 +2387,13 @@ loading/vazio/erro e responsivo. Aprovada visualmente.
 | `INSTAGRAM_APP_ID`                     | CONFIG | Vercel (todos os ambientes): "ID do app do Instagram" (Instagram → API com login do Instagram; não é o ID do app da Meta) |
 | `INSTAGRAM_APP_SECRET`                 | SECRET | Vercel (todos os ambientes), sensível: "chave secreta do app do Instagram"; também assina o `state` e confere o `signed_request` da Meta |
 | `INSTAGRAM_JOBS_SECRET`                | SECRET | Vercel (Production), sensível: o mesmo valor de `instagram_jobs_secret` no Vault (jobs e avisos da Meta) |
+| `HIGGSFIELD_API_KEY_ID` / `HIGGSFIELD_API_KEY_SECRET` | SECRET | Vercel, sensível: chave da API da Higgsfield (Studio) |
+| `GOOGLE_DRIVE_CLIENT_ID` / `GOOGLE_DRIVE_CLIENT_SECRET` / `GOOGLE_DRIVE_REFRESH_TOKEN` | SECRET | Vercel, sensível: cliente OAuth do Google e token de atualização (escopo `drive.file`) para salvar os vídeos do Studio |
+| `GOOGLE_DRIVE_FOLDER_ID`               | CONFIG | Vercel, opcional: pasta raiz do Studio no Drive (criada pelo app) |
 
 - **CONFIG**: valores públicos por natureza. A chave publicável
   (`sb_publishable_…`) pode estar no navegador; quem protege os dados é o RLS.
-- **SECRET**: só as do push e as do Instagram. O app não usa `service_role` nem chave secreta
+- **SECRET**: só as do push, as do Instagram e as do Studio (Higgsfield e Google Drive). O app não usa `service_role` nem chave secreta
   (`sb_secret_…`) do Supabase. Se um dia alguma rotina administrativa
   precisar, ela deve ficar só no servidor, como variável sensível, e nunca
   com prefixo `NEXT_PUBLIC_`.

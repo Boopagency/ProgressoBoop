@@ -1352,6 +1352,29 @@ naquele aparelho, e tudo continua em Minha conta. No computador, não aparece.
 - **Avisos no sino:** etapa parada além do prazo, acessos e materiais sem
   chegar em 3 dias úteis e 30 dias antes do fim do contrato.
 
+### 2.31 Studio (`/studio`)
+
+- **Gerar vídeos dos clientes** pela Higgsfield, no trilho com o ícone de
+  claquete. Escolha o cliente (vira a pasta no Drive) e uma das abas:
+  - **Criar vídeo:** escolha o modelo (Seedance 2.5 até 30 s, Seedance 2.0
+    em 4K, Kling 3.0 Pro com quadro inicial e final, Wan 2.7), envie
+    imagens, vídeos ou áudios de referência e cite cada um no prompt com
+    `@img1`, `@vid1`, `@aud1` (clique na etiqueta para inserir).
+  - **Editar:** edite ou estenda um vídeo (envie um MP4 ou use "Editar" ou
+    "Estender" num vídeo da galeria).
+  - **Efeitos:** movimentos prontos (Queda flutuante, Órbita 360°, Produto
+    em destaque, Entrada de impacto, Dolly zoom) com a foto da pessoa
+    (obrigatória), do lugar e de até 3 produtos.
+- Ajuste duração, formato, resolução e som (só o que o modelo aceita), gere
+  de 1 a 4 de uma vez e veja o custo estimado no botão **Gerar**.
+- **Galeria:** cada vídeo com o status (na fila, gerando, pronto, falhou),
+  o cliente e o modelo. Prontos tocam na tela, vão sozinhos para o **Google
+  Drive** ("Boop Studio/<cliente>") e têm **Gerar de novo**, **Editar**,
+  **Estender**, **Baixar** e **Apagar** (o arquivo no Drive fica).
+- Sem a chave da Higgsfield na Vercel, a tela avisa e o botão fica desligado;
+  sem o Drive configurado, os vídeos ficam só na galeria (o link da
+  Higgsfield vale 7 dias).
+
 ## 3. Regras: como os números são calculados
 
 O fuso é o de São Paulo e a semana vai de segunda a domingo.

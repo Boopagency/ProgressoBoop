@@ -30,7 +30,7 @@ create table public.studio_generations (
   batch_id uuid not null,
   -- create, edit, extend ou effect (a aba do Studio).
   mode text not null check (mode in ('create', 'edit', 'extend', 'effect')),
-  -- Modelo do catálogo do app (src/features/studio/catalog.ts) e o caminho chamado na Higgsfield.
+  -- Modelo do catálogo do app (src/features/studio/logic.ts) e o caminho chamado na Higgsfield.
   model text not null check (length(model) between 1 and 80),
   endpoint text not null check (length(endpoint) between 1 and 200),
   -- Predefinição dos Efeitos (só no modo effect).

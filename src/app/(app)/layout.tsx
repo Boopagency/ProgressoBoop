@@ -1,10 +1,9 @@
-import { cookies } from "next/headers"
 import type { ReactNode } from "react"
 
-import { AppSidebar } from "@/components/layout/app-sidebar"
+import { AppRail } from "@/components/layout/app-rail"
 import { AppTabBar } from "@/components/layout/app-tab-bar"
 import { AppTopbar } from "@/components/layout/app-topbar"
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
+import { ADMIN_FRAME_CLASS, ADMIN_MAIN_CLASS, ADMIN_SCROLL_CLASS } from "@/components/layout/shell-classes"
 import { requireUser } from "@/features/auth/session"
 import { getChannelTotals } from "@/features/channels/queries"
 import { UnreadProvider } from "@/features/channels/unread-provider"
@@ -16,30 +15,30 @@ import { getWorkspace } from "@/features/workspace/queries"
 import { WorkspaceProvider } from "@/features/workspace/workspace-provider"
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const [user, workspace, cookieStore, channelTotals, notifications] = await Promise.all([
+  const [user, workspace, channelTotals, notifications] = await Promise.all([
     requireUser(),
     getWorkspace(),
-    cookies(),
     getChannelTotals(),
     getNotifications(),
   ])
-  const sidebarOpen = cookieStore.get("sidebar_state")?.value !== "false"
 
   return (
     <WorkspaceProvider workspace={workspace} currentUser={user}>
       <NewTaskProvider>
         <CommandPaletteProvider>
         <UnreadProvider initial={channelTotals}>
-        {/* No celular, o menu fica embaixo (AppTabBar); --app-bottom-bar é a altura dele. */}
-        <SidebarProvider defaultOpen={sidebarOpen} className="max-md:[--app-bottom-bar:calc(3.5rem+env(safe-area-inset-bottom))]">
-          <AppSidebar />
-          <SidebarInset className="min-w-0 md:h-[calc(100svh-1rem)] md:overflow-hidden">
-            <AppTopbar notifications={notifications} />
-            <div className="flex-1 max-md:pb-(--app-bottom-bar) md:overflow-y-auto md:[scrollbar-gutter:stable]">{children}</div>
-          </SidebarInset>
+        {/* Moldura com o trilho de ícones (computador). No celular, o menu fica embaixo (AppTabBar); --app-bottom-bar é a altura dele. */}
+        <div className="flex max-md:[--app-bottom-bar:calc(3.5rem+env(safe-area-inset-bottom))]">
+          <div className={ADMIN_FRAME_CLASS}>
+            <AppRail />
+            <main className={ADMIN_MAIN_CLASS}>
+              <AppTopbar notifications={notifications} />
+              <div className={ADMIN_SCROLL_CLASS}>{children}</div>
+            </main>
+          </div>
           <AppTabBar />
           <PushRefresh />
-        </SidebarProvider>
+        </div>
         </UnreadProvider>
         </CommandPaletteProvider>
       </NewTaskProvider>

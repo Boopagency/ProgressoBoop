@@ -70,6 +70,17 @@ export const NAV_GROUPS: NavGroup[] = [
 
 export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((group) => group.items)
 
+/**
+ * Os mais usados, que ficam à vista no trilho do computador. O resto do menu
+ * continua igual, só que dentro do "Mais" (nada some, só fica guardado).
+ */
+const RAIL_HREFS = ["/hoje", "/tarefas", "/conteudo", "/clientes", "/calendario", "/comunicacoes"]
+export const RAIL_ITEMS: NavItem[] = RAIL_HREFS.map((href) => NAV_ITEMS.find((item) => item.href === href)!)
+export const MORE_GROUPS: NavGroup[] = NAV_GROUPS.map((group) => ({
+  ...group,
+  items: group.items.filter((item) => !RAIL_HREFS.includes(item.href)),
+})).filter((group) => group.items.length > 0)
+
 /** IA no rodapé do menu: abre o painel para conectar o Boop Admin no Claude (não é uma tela). */
 export const CLAUDE_NAV_ITEM = { title: "Claude", icon: Sparkles } as const
 

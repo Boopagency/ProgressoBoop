@@ -14,88 +14,88 @@
 }
 
 /*
- * Boop Admin — tokens do design system (repaginada de nov/2026).
+ * Boop Admin — tokens do design system (repaginada de dez/2026).
  *
- * Linguagem: base escura profunda com brilhos azuis grandes e desfocados
- * vindos dos cantos (uma camada fixa, `.app-backdrop`), painéis de vidro
- * fosco por cima (borda de 1 px translúcida, brilho interno no topo, cantos
- * bem arredondados), pílulas de contorno fino e tipografia de alto contraste:
- * Poppins nos títulos, Inter no texto e Instrument Serif itálica nas palavras
- * de ênfase e nos números grandes. O escuro é o protagonista; o claro é o
- * mesmo vidro sobre um gradiente azul-lavanda.
+ * Linguagem: neutra e minimalista, como um painel de ferramenta. Cinzas
+ * frios (claro) ou quase preto (escuro), uma moldura grande e arredondada
+ * com uma grade de pontos ao fundo, cartões de vidro fosco bem arredondados,
+ * um trilho de ícones à esquerda e pílulas. A cor entra pouco e com força:
+ * o azul da Boop no que está ativo, no botão principal, no progresso e nos
+ * painéis de destaque (um degradê do cinza para o azul). Tipografia: Inter
+ * no texto, Poppins nos títulos, Doto (pontos, como um letreiro de matriz)
+ * na palavra de destaque e na marca, e Geist Mono nos rótulos pequenos.
  *
  * Família de azuis (todos derivados do azul da Boop):
  *   brand    #2B8FD9  o azul da Boop: preenchimento de progresso e dados
  *   glow     #3D7EFF  o azul elétrico: brilhos, item ativo, foco, indicadores
  *   primary  #2F6BF0  o mesmo elétrico um passo mais fundo: botão principal
  *                     (texto branco com contraste AA, 4,7:1)
- *   brand-ink         o azul como texto: #1E56C8 no claro, #8AB8FF no escuro
+ *   brand-ink         o azul como texto: #1F56C4 no claro, #8AB8FF no escuro
  * O gradiente da marca vai do brand ao glow (`--gradient-brand`).
  *
- * Superfícies de vidro em três níveis:
- *   shell   o painel grande das telas (sem desfoque: o fundo já é liso)
+ * Superfícies:
+ *   canvas  atrás de tudo (cinza liso no claro, preto no escuro)
+ *   shell   a moldura das telas, com a grade de pontos (`dot-grid`)
  *   card    cartões e listas: translúcido, discreto (sem desfoque)
  *   glass   painéis de destaque, barras, folhas, diálogos e menus: com
  *           desfoque de fundo (`backdrop-filter`) — só em superfícies grandes
  * Com "reduzir transparência" no sistema, tudo vira sólido (veja abaixo).
  */
 :root {
-  --radius: 1rem;
+  --radius: 1.125rem;
 
   --brand: #2b8fd9;
-  --brand-ink: #1e56c8;
-  --brand-soft: rgb(61 126 255 / 0.1);
+  --brand-ink: #1f56c4;
+  --brand-soft: rgb(47 107 240 / 0.1);
   --brand-navy: #0b1b2c;
   --brand-paper: #fffdf5;
   --glow: #3d7eff;
   --glow-soft: rgb(61 126 255 / 0.16);
   --gradient-brand: linear-gradient(90deg, #2b8fd9, #3d7eff);
   /* Tons de apoio da mesma paleta (avatares e tipos de evento) */
-  --brand-sky: #d3defc;
-  --brand-mist: #e2e6f0;
-  --brand-slate: #4c6f8c;
-  --brand-sand: #ede9dd;
+  --brand-sky: #d6e1fb;
+  --brand-mist: #e4e5e8;
+  --brand-slate: #56677a;
+  --brand-sand: #ebe8e1;
 
-  /*
-   * Fundo geral (atrás de tudo, com os brilhos por cima) e superfícies. No
-   * claro, um lavanda bem claro; os cartões são vidro branco.
-   */
-  --canvas: #e9edf8;
-  --background: #f7f8fd;
-  --foreground: #0f1d2b;
-  --shell: rgb(255 255 255 / 0.34);
-  --shell-edge: rgb(255 255 255 / 0.75);
-  --card: rgb(255 255 255 / 0.74);
-  --card-solid: #ffffff;
-  --card-foreground: #0f1d2b;
-  --popover: rgb(255 255 255 / 0.9);
-  --popover-foreground: #0f1d2b;
-  --glass: rgb(255 255 255 / 0.5);
-  --glass-strong: rgb(250 251 255 / 0.82);
-  --glass-edge: rgb(255 255 255 / 0.85);
-  --glass-highlight: rgb(255 255 255 / 0.9);
-  --card-edge: rgb(255 255 255 / 0.9);
+  /* Fundo (atrás da moldura) e superfícies: cinzas neutros, cartões de vidro branco. */
+  --canvas: #c6c7ca;
+  --background: #f3f3f4;
+  --foreground: #111214;
+  --shell: #dadbde;
+  --shell-edge: rgb(255 255 255 / 0.65);
+  --dot: rgb(17 18 20 / 0.17);
+  --card: rgb(255 255 255 / 0.72);
+  --card-solid: #f7f7f8;
+  --card-foreground: #111214;
+  --popover: rgb(246 246 247 / 0.92);
+  --popover-foreground: #111214;
+  --glass: rgb(240 240 242 / 0.62);
+  --glass-strong: rgb(243 243 245 / 0.86);
+  --glass-edge: rgb(255 255 255 / 0.8);
+  --glass-highlight: rgb(255 255 255 / 0.85);
+  --card-edge: rgb(255 255 255 / 0.85);
   --shadow-card:
-    inset 0 1px 0 var(--glass-highlight), 0 0 0 1px rgb(15 29 43 / 0.035), 0 1px 2px rgb(15 29 43 / 0.04),
-    0 10px 30px -12px rgb(40 60 140 / 0.16);
+    inset 0 1px 0 var(--glass-highlight), 0 0 0 1px rgb(17 18 20 / 0.03), 0 1px 2px rgb(17 18 20 / 0.05),
+    0 12px 28px -14px rgb(17 18 20 / 0.2);
   --shadow-float:
-    inset 0 1px 0 var(--glass-highlight), 0 0 0 1px rgb(15 29 43 / 0.05), 0 2px 6px rgb(15 29 43 / 0.06),
-    0 24px 60px -18px rgb(40 60 140 / 0.28);
+    inset 0 1px 0 var(--glass-highlight), 0 0 0 1px rgb(17 18 20 / 0.05), 0 2px 6px rgb(17 18 20 / 0.06),
+    0 30px 60px -24px rgb(17 18 20 / 0.34);
   --shadow-glow: 0 0 0 1px rgb(61 126 255 / 0.35), 0 8px 24px -8px rgb(47 107 240 / 0.55);
 
   --primary: #2f6bf0;
   --primary-foreground: #ffffff;
-  --secondary: rgb(15 29 43 / 0.06);
-  --secondary-foreground: #0f1d2b;
-  --muted: rgb(15 29 43 / 0.05);
-  --muted-foreground: #48566b;
-  --subtle-foreground: #6b778b;
-  --accent: rgb(15 29 43 / 0.055);
-  --accent-foreground: #0f1d2b;
+  --secondary: rgb(17 18 20 / 0.06);
+  --secondary-foreground: #111214;
+  --muted: rgb(17 18 20 / 0.05);
+  --muted-foreground: #4f5258;
+  --subtle-foreground: #686b71;
+  --accent: rgb(17 18 20 / 0.06);
+  --accent-foreground: #111214;
   --destructive: oklch(0.577 0.215 27.3);
 
-  --border: rgb(15 29 43 / 0.08);
-  --input: rgb(15 29 43 / 0.14);
+  --border: rgb(17 18 20 / 0.08);
+  --input: rgb(17 18 20 / 0.14);
   --ring: var(--glow);
 
   /* Semânticas do produto (vermelho, verde e laranja de status ficam claros nos dois temas). */
@@ -123,7 +123,7 @@
   /* Texto sobre os fundos suaves da marca (brand-soft, brand-mist, brand-sky, brand-sand). */
   --tint-foreground: var(--brand-navy);
   /* Fundo escurecido atrás de diálogos e painéis. */
-  --overlay: rgb(15 23 50 / 0.28);
+  --overlay: rgb(10 10 12 / 0.3);
 
   /*
    * Gráficos (validados contra o vidro: contraste e daltonismo).
@@ -134,38 +134,31 @@
   --chart-1: #2f6bf0;
   --chart-1-light: #9db8f7;
   --chart-2: #e8743b;
-  --chart-muted: #ccd4e3;
-  --chart-grid: rgb(15 29 43 / 0.07);
+  --chart-muted: #c9cbd0;
+  --chart-grid: rgb(17 18 20 / 0.07);
 
   /*
    * Quadros (Comercial, Conteúdo, Tarefas): a coluna é um fundo rebaixado e o
    * cartão, sólido e mais claro, para ele se separar bem da coluna.
    */
-  --board: rgb(15 29 43 / 0.05);
-  --board-card: #ffffff;
-
-  /* Brilhos do fundo (camada fixa `.app-backdrop`). */
-  --backdrop-1: rgb(70 110 255 / 0.72);
-  --backdrop-2: rgb(160 140 255 / 0.5);
-  --backdrop-3: rgb(43 143 217 / 0.5);
-  --backdrop-noise: 0.05;
+  --board: rgb(17 18 20 / 0.05);
+  --board-card: #fbfbfc;
 
   /*
-   * Menu lateral: sem fundo próprio no computador (fica sobre os brilhos);
-   * no celular, a folha e o menu de baixo são de vidro. O item ativo é uma
-   * pílula azul elétrica que brilha.
+   * Menu (trilho de ícones no admin, menu lateral no portal). O item ativo é
+   * uma pílula azul elétrica que brilha.
    */
   --sidebar: transparent;
-  --sidebar-foreground: #33445a;
+  --sidebar-foreground: #3c3f45;
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: #ffffff;
   --sidebar-primary-icon: #dbe6ff;
-  --sidebar-accent: rgb(255 255 255 / 0.55);
-  --sidebar-accent-foreground: var(--brand-navy);
-  --sidebar-border: rgb(15 29 43 / 0.08);
+  --sidebar-accent: rgb(17 18 20 / 0.06);
+  --sidebar-accent-foreground: #111214;
+  --sidebar-border: rgb(17 18 20 / 0.08);
   --sidebar-ring: var(--glow);
-  --sidebar-ink: var(--brand-navy);
-  --sidebar-muted: #46536a;
+  --sidebar-ink: #111214;
+  --sidebar-muted: #52555b;
   --sidebar-icon-active: var(--brand-ink);
 
   /* Movimento: curvas e tempos usados nas transições. */
@@ -177,10 +170,9 @@
 }
 
 /*
- * Tema escuro (o protagonista): fundo quase preto azulado (#0B0D12, perto do
- * #0D0F14 das referências), painel em #141720 translúcido e cartões de vidro
- * que só clareiam o que está atrás. O texto fica em branco frio; o cinza de
- * apoio tem contraste AA mesmo sobre a parte mais clara dos brilhos.
+ * Tema escuro: preto neutro (sem o tom azulado), a moldura um passo acima e
+ * cartões de vidro que só clareiam o que está atrás. O texto fica em branco;
+ * o cinza de apoio tem contraste AA sobre os cartões.
  */
 @media screen {
   .dark {
@@ -192,39 +184,40 @@
     --gradient-brand: linear-gradient(90deg, #3a9de6, #4d84ff);
     --brand-sky: rgb(61 126 255 / 0.26);
     --brand-mist: rgb(255 255 255 / 0.07);
-    --brand-slate: #8aa2c4;
+    --brand-slate: #8f9aab;
     --brand-sand: rgb(237 225 196 / 0.12);
 
-    --canvas: #0b0d12;
-    --background: #12151d;
-    --foreground: #eef1f7;
-    --shell: rgb(16 19 27 / 0.5);
+    --canvas: #040405;
+    --background: #0e0e10;
+    --foreground: #f2f2f3;
+    --shell: #0c0c0e;
     --shell-edge: rgb(255 255 255 / 0.07);
-    --card: rgb(255 255 255 / 0.04);
-    --card-solid: #171b25;
-    --card-foreground: #eef1f7;
-    --popover: rgb(23 27 38 / 0.9);
-    --popover-foreground: #eef1f7;
-    --glass: rgb(22 26 37 / 0.55);
-    --glass-strong: rgb(18 21 30 / 0.84);
-    --glass-edge: rgb(255 255 255 / 0.1);
-    --glass-highlight: rgb(255 255 255 / 0.07);
-    --card-edge: rgb(255 255 255 / 0.075);
+    --dot: rgb(255 255 255 / 0.11);
+    --card: rgb(255 255 255 / 0.045);
+    --card-solid: #17171a;
+    --card-foreground: #f2f2f3;
+    --popover: rgb(24 24 27 / 0.92);
+    --popover-foreground: #f2f2f3;
+    --glass: rgb(30 30 33 / 0.58);
+    --glass-strong: rgb(20 20 23 / 0.86);
+    --glass-edge: rgb(255 255 255 / 0.09);
+    --glass-highlight: rgb(255 255 255 / 0.06);
+    --card-edge: rgb(255 255 255 / 0.07);
     --shadow-card:
-      inset 0 1px 0 var(--glass-highlight), 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 40px -16px rgb(0 0 0 / 0.55);
+      inset 0 1px 0 var(--glass-highlight), 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -16px rgb(0 0 0 / 0.7);
     --shadow-float:
-      inset 0 1px 0 var(--glass-highlight), 0 2px 6px rgb(0 0 0 / 0.35), 0 28px 70px -20px rgb(0 0 0 / 0.75);
+      inset 0 1px 0 var(--glass-highlight), 0 2px 6px rgb(0 0 0 / 0.45), 0 28px 70px -20px rgb(0 0 0 / 0.85);
     --shadow-glow: 0 0 0 1px rgb(110 155 255 / 0.45), 0 10px 32px -8px rgb(61 126 255 / 0.75);
 
     --primary: #2f6bf0;
     --primary-foreground: #ffffff;
     --secondary: rgb(255 255 255 / 0.07);
-    --secondary-foreground: #eef1f7;
+    --secondary-foreground: #f2f2f3;
     --muted: rgb(255 255 255 / 0.055);
-    --muted-foreground: #b0b9c9;
-    --subtle-foreground: #8590a3;
+    --muted-foreground: #a9abb1;
+    --subtle-foreground: #84878d;
     --accent: rgb(255 255 255 / 0.07);
-    --accent-foreground: #eef1f7;
+    --accent-foreground: #f2f2f3;
     --destructive: oklch(0.64 0.2 25);
 
     --border: rgb(255 255 255 / 0.08);
@@ -245,7 +238,7 @@
     --attention-ink-strong: #fad796;
 
     --tint-foreground: oklch(0.94 0.012 250);
-    --overlay: rgb(3 5 10 / 0.6);
+    --overlay: rgb(0 0 0 / 0.62);
 
     --chart-1: #4d8dff;
     --chart-1-light: #2b4f94;
@@ -253,24 +246,19 @@
     --chart-muted: rgb(255 255 255 / 0.14);
     --chart-grid: rgb(255 255 255 / 0.06);
 
-    --board: rgb(3 5 10 / 0.42);
-    --board-card: #1d2230;
-
-    --backdrop-1: rgb(47 98 255 / 0.62);
-    --backdrop-2: rgb(43 143 217 / 0.3);
-    --backdrop-3: rgb(38 70 255 / 0.55);
-    --backdrop-noise: 0.06;
+    --board: rgb(0 0 0 / 0.38);
+    --board-card: #1a1a1d;
 
     --sidebar: transparent;
-    --sidebar-foreground: #b7c0d0;
+    --sidebar-foreground: #b9bbc1;
     --sidebar-primary: var(--primary);
     --sidebar-primary-foreground: #ffffff;
     --sidebar-primary-icon: #d6e3ff;
-    --sidebar-accent: rgb(255 255 255 / 0.06);
+    --sidebar-accent: rgb(255 255 255 / 0.07);
     --sidebar-accent-foreground: #ffffff;
     --sidebar-border: rgb(255 255 255 / 0.08);
-    --sidebar-ink: #f4f6fb;
-    --sidebar-muted: #98a2b4;
+    --sidebar-ink: #f4f4f5;
+    --sidebar-muted: #9a9ca3;
     --sidebar-icon-active: #8ab8ff;
   }
 }
@@ -281,23 +269,20 @@
  */
 @media (prefers-reduced-transparency: reduce) {
   :root {
-    --shell: #f1f3f9;
-    --card: #ffffff;
-    --popover: #ffffff;
-    --glass: #ffffff;
-    --glass-strong: #ffffff;
-    --sidebar-accent: #ffffff;
-    --board: #e8ebf3;
+    --card: #f7f7f8;
+    --popover: #f7f7f8;
+    --glass: #f2f2f4;
+    --glass-strong: #f2f2f4;
+    --board: #e6e7ea;
   }
 
   .dark {
-    --shell: #12151d;
-    --card: #171b25;
-    --popover: #1a1e29;
-    --glass: #171b25;
-    --glass-strong: #12151d;
-    --sidebar-accent: #1c212c;
-    --board: #0e1117;
+    --card: #17171a;
+    --popover: #1a1a1d;
+    --glass: #17171a;
+    --glass-strong: #121214;
+    --sidebar-accent: #1e1e21;
+    --board: #0a0a0b;
   }
 }
 
@@ -318,8 +303,10 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   /* Poppins, a fonte da marca: só em títulos. */
   --font-display: var(--font-poppins), var(--font-inter), ui-sans-serif, sans-serif;
-  /* Instrument Serif (itálica): palavra de ênfase nos títulos e números grandes. */
-  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  /* Doto (letreiro de pontos): palavra de destaque nos títulos e a marca. */
+  --font-dot: var(--font-doto), var(--font-poppins), ui-sans-serif, sans-serif;
+  /* Geist Mono: rótulos pequenos em caixa alta (eyebrow). */
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-brand: var(--brand);
   --color-brand-ink: var(--brand-ink);
@@ -561,30 +548,39 @@
   }
 }
 
-/* Rótulo pequeno em caixa alta e espaçado (cantos, indicadores, seções). */
+/* Rótulo pequeno em caixa alta, em fonte mono (cantos, indicadores, seções). */
 @utility eyebrow {
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
   line-height: 16px;
   font-weight: 500;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
-/* Palavra de ênfase: Instrument Serif itálica, um pouco maior que o texto em volta. */
+/* Palavra de destaque: Doto, o letreiro de pontos redondos (como a marca). */
 @utility emphasis {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-weight: 400;
-  letter-spacing: -0.01em;
+  font-family: var(--font-dot);
+  font-style: normal;
+  font-weight: 800;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: 0.01em;
 }
 
-/* Número grande dos indicadores, na serifada itálica. */
+/* Número grande dos indicadores: Poppins, justo e com algarismos de mesma largura. */
 @utility display-number {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-weight: 400;
-  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: -0.045em;
   font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Grade de pontos da moldura das telas (o "canvas" das referências). */
+@utility dot-grid {
+  background-image: radial-gradient(circle at center, var(--dot) 1px, transparent 1.4px);
+  background-size: 22px 22px;
+  background-position: 11px 11px;
 }
 
 /*
@@ -709,8 +705,8 @@
 }
 
 /*
- * Camada fixa do fundo, atrás de tudo: os brilhos azuis dos cantos e um ruído
- * bem fraco. Fica numa camada própria do compositor (sem repintura ao rolar).
+ * Camada fixa do fundo, atrás de tudo: o cinza liso (preto no escuro), com
+ * uma luz branca bem fraca no alto. Fica numa camada própria do compositor.
  */
 .app-backdrop {
   position: fixed;
@@ -720,35 +716,26 @@
   contain: strict;
   transform: translateZ(0);
   background:
-    radial-gradient(55% 60% at 0% 0%, var(--backdrop-1), transparent 70%),
-    radial-gradient(45% 50% at 100% 0%, var(--backdrop-2), transparent 72%),
-    radial-gradient(65% 55% at 90% 100%, var(--backdrop-3), transparent 70%),
-    radial-gradient(40% 40% at 20% 100%, var(--backdrop-2), transparent 75%),
+    radial-gradient(70% 55% at 50% 0%, rgb(255 255 255 / 0.22), transparent 70%),
     var(--canvas);
 }
 
-.app-backdrop::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  opacity: var(--backdrop-noise);
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  mix-blend-mode: overlay;
+.dark .app-backdrop {
+  background:
+    radial-gradient(70% 55% at 50% 0%, rgb(255 255 255 / 0.04), transparent 70%),
+    var(--canvas);
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .app-backdrop {
     background: var(--canvas);
   }
-
-  .app-backdrop::after {
-    display: none;
-  }
 }
 
 /*
- * Aurora dos painéis de destaque (login, Hoje e Início do portal): luz azul
- * em faixas verticais por trás do vidro, como nas referências. Estática.
+ * Luz dos painéis de destaque (login, Hoje e Início do portal): o vidro cinza
+ * que vira azul da Boop embaixo, com um reflexo na diagonal, como o cartão
+ * de conversa das referências. Estática.
  */
 .hero-aurora {
   position: absolute;
@@ -762,40 +749,40 @@
 .hero-aurora::before {
   content: "";
   position: absolute;
-  inset: -30% -10% -40% 20%;
+  inset: 0;
   background:
-    radial-gradient(38% 50% at 62% 55%, rgb(61 126 255 / 0.75), transparent 70%),
-    radial-gradient(22% 60% at 80% 30%, rgb(90 160 255 / 0.55), transparent 70%),
-    radial-gradient(30% 35% at 92% 85%, rgb(40 60 255 / 0.6), transparent 70%);
-  filter: blur(10px);
+    radial-gradient(80% 70% at 15% 110%, rgb(47 107 240 / 0.85), transparent 70%),
+    radial-gradient(60% 60% at 85% 120%, rgb(43 143 217 / 0.6), transparent 70%),
+    linear-gradient(180deg, transparent 35%, rgb(47 107 240 / 0.35) 100%);
 }
 
 .hero-aurora::after {
   content: "";
   position: absolute;
-  inset: 0 0 0 28%;
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgb(255 255 255 / 0) 0 18px,
-    rgb(255 255 255 / 0.09) 18px 19px,
-    rgb(0 0 20 / 0.14) 19px 24px
+  inset: -20%;
+  background: linear-gradient(
+    115deg,
+    transparent 40%,
+    rgb(255 255 255 / 0.12) 48%,
+    rgb(255 255 255 / 0.03) 56%,
+    transparent 64%
   );
-  mask-image: radial-gradient(55% 75% at 68% 50%, #000 20%, transparent 75%);
 }
 
 .hero-aurora:not(.dark *)::before {
   background:
-    radial-gradient(38% 50% at 62% 55%, rgb(61 126 255 / 0.5), transparent 70%),
-    radial-gradient(22% 60% at 80% 30%, rgb(140 130 255 / 0.42), transparent 70%),
-    radial-gradient(30% 35% at 92% 85%, rgb(43 143 217 / 0.4), transparent 70%);
+    radial-gradient(80% 70% at 15% 110%, rgb(47 107 240 / 0.55), transparent 70%),
+    radial-gradient(60% 60% at 85% 120%, rgb(43 143 217 / 0.4), transparent 70%),
+    linear-gradient(180deg, transparent 40%, rgb(47 107 240 / 0.18) 100%);
 }
 
 .hero-aurora:not(.dark *)::after {
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgb(255 255 255 / 0) 0 22px,
-    rgb(255 255 255 / 0.35) 22px 23px,
-    rgb(40 60 140 / 0.03) 23px 26px
+  background: linear-gradient(
+    115deg,
+    transparent 40%,
+    rgb(255 255 255 / 0.45) 48%,
+    rgb(255 255 255 / 0.1) 56%,
+    transparent 64%
   );
 }
 

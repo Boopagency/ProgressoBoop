@@ -1413,7 +1413,7 @@ A Central de Conteúdo: os posts de **todos os clientes juntos**.
 ### Portal do cliente (`/portal`)
 
 A área da conta de cliente, com a mesma lógica visual do admin: menu lateral
-à esquerda (`PortalSidebar`, no padrão do `AppSidebar`, recolhível; no
+à esquerda (`PortalSidebar`, recolhível; no
 celular, o mesmo Sheet), topo com o botão do menu e a seção
 (`PortalTopbar`; no post ou no projeto aberto, a seção vira o "voltar") e as
 telas no esqueleto do admin (`PageContainer`, `PageHeader`, `PageToolbar`,
@@ -1636,7 +1636,7 @@ rodapé tem quem está logado e "Sair".
 
 | Componente           | Papel                                                          |
 | -------------------- | -------------------------------------------------------------- |
-| `AppSidebar`         | navegação + usuário/sair (shadcn Sidebar, variante inset)      |
+| `AppRail`            | trilho de ícones do computador: telas mais usadas, "Mais", Claude e a pessoa (conta, tema, sair) |
 | `AppTabBar` / `PortalTabBar` / `MoreSheet` | no celular, o menu de baixo do admin e do portal e a folha "Mais" (8.2) |
 | `PageContainer`      | moldura da tela (largura, margens) e a entrada suave ao trocar de tela (8.1) |
 | `PageHeader`         | título, descrição e ações, com altura fixa (8.1)               |
@@ -2105,11 +2105,40 @@ Gestão (dinheiro em centavos; o sinal vem da linha):
     simples, funciona em todos os navegadores, também suaviza a chegada da
     tela depois do esqueleto e não anima filtros nem `router.refresh()`.
 
-### 10.1 Sistema visual (repaginada de nov/2026)
+### 10.1 Sistema visual (repaginada de dez/2026)
 
 Referências em `docs/design/referencias/`; prints em `docs/design/prints/`.
-Tudo em tokens de `src/app/globals.css`, nos dois temas (o escuro é o
-protagonista). Nada de cor fixa nas telas.
+Tudo em tokens de `src/app/globals.css`, nos dois temas. Nada de cor fixa nas
+telas.
+
+Em dez/2026 a pessoa pediu o visual de um painel minimalista de ferramenta
+(cinzas neutros, moldura arredondada com grade de pontos, trilho de ícones,
+letreiro de pontos), com as cores da Boop e o menu só com o que é mais usado.
+O que mudou em relação à repaginada de nov/2026:
+
+- **Casca do admin:** a moldura (`ADMIN_FRAME_CLASS` em `shell-classes.ts`:
+  `bg-shell` + `dot-grid`, cantos de 2rem) guarda o trilho de ícones
+  (`AppRail`, só no computador) e as telas. No trilho: a marca num círculo
+  azul-marinho, a pessoa (conta, tema e "Sair"), as telas mais usadas
+  (`RAIL_ITEMS` em `nav-items.ts`: Hoje, Tarefas, Conteúdo, Clientes,
+  Calendário e Comunicações), o "Mais" (as outras telas em blocos, agrupadas,
+  e as visões salvas de tarefas) e o Claude. Nenhuma tela saiu: só ficaram
+  dentro do "Mais". O topo (`AppTopbar`) tem a seção num cartão com o ícone
+  num quadradinho escuro, a busca, o sino e a pílula escura da equipe com o
+  "+" de nova tarefa. O portal continua com o menu lateral (`PortalSidebar`),
+  sobre a mesma moldura com pontos. No celular, nada mudou de lugar.
+- **Cores:** cinzas neutros no claro (fundo `#C6C7CA`, moldura `#DADBDE`,
+  cartões de vidro branco) e preto neutro no escuro (fundo `#040405`,
+  moldura `#0C0C0E`), sem o tom azulado nem os brilhos dos cantos. O azul
+  entra no que está ativo, no botão principal, no progresso e nos painéis de
+  destaque (`hero-aurora`: o vidro cinza que vira azul embaixo, com um
+  reflexo na diagonal). `--dot` é a cor dos pontos da grade.
+- **Tipografia:** `emphasis` passou a ser Doto (letreiro de pontos redondos,
+  eixo `ROND`, `--font-dot`); `display-number` é Poppins 500 justa; `eyebrow`
+  é Geist Mono (`--font-mono`). A Instrument Serif saiu.
+
+O resto desta seção continua valendo (onde fala em brilhos, serifada ou
+lavanda, leia o que está acima).
 
 - **Fundo:** `.app-backdrop`, uma camada fixa atrás de tudo (no
   `layout.tsx` da raiz) com os brilhos azuis dos cantos (gradientes radiais)

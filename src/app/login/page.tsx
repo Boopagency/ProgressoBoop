@@ -11,8 +11,8 @@ export const metadata: Metadata = { title: "Entrar" }
 
 /*
  * Tela de entrada. À esquerda, o painel da marca: uma ilha sempre escura
- * (classe `dark`, nos dois temas), de vidro, com a luz azul em faixas atrás,
- * a escultura do olhar e o "Olhe além." com o "além." na serifada itálica.
+ * (classe `dark`, nos dois temas), com a grade de pontos, a luz azul vindo
+ * de baixo, a escultura do olhar e o "Olhe além." com o "além." em pontos.
  * À direita, o formulário num cartão de vidro sobre os brilhos do fundo. No
  * celular, a marca vira uma faixa no topo. As entradas animadas usam
  * `motion-safe:` e somem com "reduzir movimento".
@@ -29,7 +29,7 @@ export default async function LoginPage(props: PageProps<"/login">) {
     <main className="grid min-h-svh gap-3 p-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(460px,1fr)] lg:gap-0 lg:p-4">
       <section
         aria-label="Boop"
-        className="dark relative isolate flex h-72 flex-col overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#0b0d12] px-6 pt-6 pb-7 text-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_30px_80px_-30px_rgb(20_40_120/0.6)] sm:h-80 sm:px-10 lg:h-auto lg:rounded-[2rem] lg:px-14 lg:pt-12 lg:pb-14"
+        className="dark relative isolate flex h-72 flex-col overflow-hidden rounded-[1.75rem] border border-white/10 bg-shell dot-grid px-6 pt-6 pb-7 text-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_30px_80px_-30px_rgb(0_0_0/0.6)] sm:h-80 sm:px-10 lg:h-auto lg:rounded-[2rem] lg:px-14 lg:pt-12 lg:pb-14"
       >
         {/* Luz azul em faixas atrás da escultura (globals.css). */}
         <div aria-hidden="true" className="hero-aurora" />

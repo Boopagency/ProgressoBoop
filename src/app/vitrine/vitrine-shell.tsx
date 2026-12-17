@@ -1,12 +1,22 @@
 "use client"
 
-import { Bell, Menu } from "lucide-react"
+import { Menu } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
 
+import { AppRail } from "@/components/layout/app-rail"
+import { AppTopbar } from "@/components/layout/app-topbar"
 import { BoopMark } from "@/components/layout/boop-mark"
-import { NAV_GROUPS, NAV_ITEMS } from "@/components/layout/nav-items"
-import { NAV_ITEM_CLASS, TOPBAR_CLASS, TOPBAR_SECTION_CLASS, TOPBAR_TRIGGER_CLASS } from "@/components/layout/shell-classes"
+import { NAV_ITEMS } from "@/components/layout/nav-items"
+import {
+  ADMIN_FRAME_CLASS,
+  ADMIN_MAIN_CLASS,
+  ADMIN_SCROLL_CLASS,
+  NAV_ITEM_CLASS,
+  TOPBAR_CLASS,
+  TOPBAR_SECTION_CLASS,
+  TOPBAR_TRIGGER_CLASS,
+} from "@/components/layout/shell-classes"
 import { TabBar, TabBarItem } from "@/components/layout/tab-bar"
 import {
   Sidebar,
@@ -23,10 +33,10 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { PORTAL_BRIEFING_NAV, PORTAL_NAV } from "@/features/portal/portal-nav"
-import { CommandPaletteProvider, SearchButton } from "@/features/search/command-palette"
+import { CommandPaletteProvider } from "@/features/search/command-palette"
 
 /*
- * Casca da vitrine: o mesmo menu lateral, topo e menu de baixo do admin e do
+ * Casca da vitrine: a mesma moldura, menu, topo e menu de baixo do admin e do
  * portal, com as mesmas classes (`shell-classes.ts`), mas sem os provedores
  * que consultam o servidor (não lidas, sino, alertas do portal). Só para ver
  * o visual com dados de exemplo.
@@ -47,14 +57,40 @@ export function VitrineShell({
   clientName?: string
 }) {
   const portalItems = briefingOnly ? [PORTAL_BRIEFING_NAV] : PORTAL_NAV
-  const groups = area === "admin" ? NAV_GROUPS : [{ label: null, items: portalItems }]
-  const current = (area === "admin" ? NAV_ITEMS : portalItems).find((item) => item.href === active)
   const tabs =
     area === "admin"
       ? NAV_ITEMS.filter((item) => ["/hoje", "/tarefas", "/conteudo", "/comunicacoes"].includes(item.href))
       : briefingOnly
         ? portalItems
         : PORTAL_NAV.filter((item) => ["/portal", "/portal/calendario", "/portal/comunicacao", "/portal/notificacoes"].includes(item.href))
+  const tabBar = (
+    <TabBar label="Menu">
+      {tabs.map((item) => (
+        <TabBarItem key={item.href} href="#" title={item.href === "/portal/calendario" ? "Conteúdo" : item.title} icon={item.icon} active={item.href === active} count={item.href === "/comunicacoes" || item.href === "/portal/comunicacao" ? 2 : 0} />
+      ))}
+      <TabBarItem title="Mais" icon={Menu} />
+    </TabBar>
+  )
+
+  // Admin: a mesma moldura, trilho e topo da área logada (sem o sino, que consulta o servidor).
+  if (area === "admin") {
+    return (
+      <CommandPaletteProvider>
+        <div className="flex max-md:[--app-bottom-bar:calc(3.5rem+env(safe-area-inset-bottom))]">
+          <div className={ADMIN_FRAME_CLASS}>
+            <AppRail activeHref={active} />
+            <main className={ADMIN_MAIN_CLASS}>
+              <AppTopbar activeHref={active} />
+              <div className={ADMIN_SCROLL_CLASS}>{children}</div>
+            </main>
+          </div>
+          {tabBar}
+        </div>
+      </CommandPaletteProvider>
+    )
+  }
+
+  const current = portalItems.find((item) => item.href === active)
 
   return (
     <CommandPaletteProvider>
@@ -70,9 +106,9 @@ export function VitrineShell({
                     </span>
                     <span className="grid min-w-0 flex-1 text-left leading-tight">
                       <span className="font-display text-[15px] font-semibold tracking-tight text-foreground">
-                        {area === "admin" ? "Boop Admin" : "Boop"}
+                        Boop
                       </span>
-                      {area === "portal" ? <span className="truncate text-xs text-muted-foreground">{clientName}</span> : null}
+                      <span className="truncate text-xs text-muted-foreground">{clientName}</span>
                     </span>
                   </Link>
                 </SidebarMenuButton>
@@ -80,7 +116,7 @@ export function VitrineShell({
             </SidebarMenu>
           </SidebarHeader>
           <SidebarContent className="gap-0">
-            {groups.map((group) => (
+            {[{ label: null as string | null, items: portalItems }].map((group) => (
               <SidebarGroup key={group.label ?? "principal"} className="py-1.5">
                 {group.label ? (
                   <SidebarGroupLabel className="h-7 eyebrow text-[10.5px] text-subtle-foreground">{group.label}</SidebarGroupLabel>
@@ -112,32 +148,12 @@ export function VitrineShell({
                 {current.title}
               </span>
             ) : null}
-            {area === "admin" ? (
-              <>
-                <SearchButton className="ml-auto" />
-                <button
-                  type="button"
-                  aria-label="Notificações"
-                  className="relative inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground md:size-9 md:border md:border-glass-edge md:bg-card md:shadow-[inset_0_1px_0_var(--glass-highlight)]"
-                >
-                  <Bell className="size-4" aria-hidden="true" />
-                  <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] leading-none font-semibold text-brand-navy ring-2 ring-background">
-                    3
-                  </span>
-                </button>
-              </>
-            ) : null}
           </header>
-          <div className={`flex-1 max-md:pb-(--app-bottom-bar) md:overflow-y-auto md:[scrollbar-gutter:stable] ${area === "portal" ? "portal-motion" : ""}`}>
+          <div className="portal-motion flex-1 max-md:pb-(--app-bottom-bar) md:overflow-y-auto md:[scrollbar-gutter:stable]">
             {children}
           </div>
         </SidebarInset>
-        <TabBar label="Menu">
-          {tabs.map((item) => (
-            <TabBarItem key={item.href} href="#" title={item.href === "/portal/calendario" ? "Conteúdo" : item.title} icon={item.icon} active={item.href === active} count={item.href === "/comunicacoes" || item.href === "/portal/comunicacao" ? 2 : 0} />
-          ))}
-          <TabBarItem title="Mais" icon={Menu} />
-        </TabBar>
+        {tabBar}
       </SidebarProvider>
     </CommandPaletteProvider>
   )

@@ -32,13 +32,14 @@ Para pedir um ajuste, cite a seção. Exemplo: "2.3: abrir Tarefas em Minhas".
   tarefas, projetos, reuniões, decisões, comunicações, processos, clientes,
   negócios, lançamentos, posts e ideias de conteúdo e cria qualquer coisa
   (2.14).
-- **Visual:** fundo escuro profundo com brilhos azuis vindos dos cantos e
-  painéis de vidro fosco por cima (no tema claro, o mesmo vidro sobre um
-  gradiente azul-lavanda). O item ativo do menu, o foco e o botão principal
-  brilham no azul elétrico; etiquetas e filtros são pílulas de contorno fino.
-  Os títulos usam Poppins, com uma palavra de destaque em serifada itálica (o
-  nome na saudação do Hoje e do Início do portal), e os indicadores mostram
-  números grandes na mesma itálica. O logo é o oficial (o "olhar").
+- **Visual:** minimalista, em cinzas neutros (preto no tema escuro): uma
+  moldura arredondada com grade de pontos, cartões de vidro fosco e, no
+  computador, um trilho de ícones só com as telas mais usadas (Hoje, Tarefas,
+  Conteúdo, Clientes, Calendário e Comunicações); as outras ficam no "Mais".
+  O item ativo, o foco e o botão principal brilham no azul da Boop;
+  etiquetas e filtros são pílulas. Os títulos usam Poppins, com uma palavra
+  de destaque num letreiro de pontos (o nome na saudação do Hoje e do Início
+  do portal). O logo é o oficial (o "olhar").
   Vermelho indica atrasado, verde indica concluído e laranja indica em
   andamento ou atenção. Com "reduzir transparência" ou "reduzir movimento"
   no sistema, o vidro vira sólido e as animações somem.

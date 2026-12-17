@@ -19,10 +19,10 @@ export const THEME_LABEL: Record<ThemeChoice, string> = {
 export const THEME_STORAGE_KEY = "boop-theme"
 export const DARK_QUERY = "(prefers-color-scheme: dark)"
 
-/** Cor da barra do navegador no celular: o fundo geral (`--canvas`) de cada tema. */
+/** Cor da barra do navegador no celular: a moldura das telas (`--shell`) de cada tema. */
 export const THEME_COLOR: Record<ResolvedTheme, string> = {
-  light: "#e9edf8",
-  dark: "#0b0d12",
+  light: "#dadbde",
+  dark: "#0c0c0e",
 }
 
 export function isThemeChoice(value: unknown): value is ThemeChoice {

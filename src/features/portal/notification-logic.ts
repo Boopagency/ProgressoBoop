@@ -4,7 +4,7 @@ import type { Timestamp } from "@/lib/types"
 /*
  * Avisos do cliente no portal (`client_notifications`): a frase de cada um e
  * o contador. Funções puras. O banco grava os avisos (respostas da equipe,
- * post e etapa para aprovar, etapa concluída, documento novo); o portal só
+ * post, etapa e estratégia para aprovar, etapa concluída, documento novo); o portal só
  * lê e marca como lidos.
  */
 
@@ -20,6 +20,7 @@ export type PortalNotificationKind =
   | "step_done"
   | "file_shared"
   | "payment_overdue"
+  | "strategy_review"
 
 /** Aviso da conta do cliente. O texto é uma cópia do momento em que nasceu. */
 export interface PortalNotification {
@@ -71,6 +72,9 @@ export function describePortalNotification(notification: PortalNotification): Po
       return { lead: "Etapa concluída:", subject: item.title, excerpt: item.body ? `Projeto ${item.body}` : null }
     case "file_shared":
       return { lead: "Novo documento:", subject: item.title, excerpt: null }
+    case "strategy_review":
+      // Título: "Estratégia de janeiro"; trecho: por que voltou, quando não é a primeira vez.
+      return { lead: "Para você aprovar:", subject: item.title, excerpt: item.body }
     case "payment_overdue":
       // Título: a cobrança; trecho: "R$ 3.500,00 · venceu em 25/10".
       return {

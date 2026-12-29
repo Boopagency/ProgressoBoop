@@ -14,7 +14,7 @@ import type { PendingApproval } from "@/features/portal/home-logic"
 import type { PortalProject } from "@/features/portal/project-logic"
 import type { DateKey } from "@/lib/types"
 
-type Href = (path: string) => string
+type Href = (path: string, extra?: string) => string
 
 /** O que o Início mostra; a página busca os dados e a vitrine passa exemplos. */
 export interface PortalHomeData {

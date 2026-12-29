@@ -9,6 +9,7 @@ import {
   LayoutGrid,
   MessagesSquare,
   Wallet,
+  Workflow,
   type LucideIcon,
 } from "lucide-react"
 
@@ -28,6 +29,7 @@ export interface PortalNavItem {
 
 export const PORTAL_NAV: PortalNavItem[] = [
   { title: "Início", href: "/portal", icon: House },
+  { title: "Estratégia", href: "/portal/estrategia", icon: Workflow },
   { title: "Calendário", href: "/portal/calendario", icon: CalendarDays },
   { title: "Feed", href: "/portal/feed", icon: LayoutGrid },
   { title: "Projetos", href: "/portal/projetos", icon: FolderKanban },

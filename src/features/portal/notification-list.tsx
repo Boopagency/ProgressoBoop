@@ -1,6 +1,6 @@
 "use client"
 
-import { Banknote, BellRing, CheckCheck, CircleCheck, FileText, ListChecks, Megaphone, MessageCircle, type LucideIcon } from "lucide-react"
+import { Banknote, BellRing, CheckCheck, CircleCheck, FileText, ListChecks, Megaphone, MessageCircle, Workflow, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useEffectEvent, useState, useTransition } from "react"
 import { toast } from "sonner"
@@ -28,6 +28,7 @@ const KIND_ICON: Record<PortalNotificationKind, LucideIcon> = {
   team_message: MessageCircle,
   post_review: Megaphone,
   step_approval: ListChecks,
+  strategy_review: Workflow,
   step_done: CircleCheck,
   file_shared: FileText,
   payment_overdue: Banknote,

@@ -18,6 +18,7 @@ import {
   Sun,
   Target,
   Wallet,
+  Workflow,
   type LucideIcon,
 } from "lucide-react"
 
@@ -49,6 +50,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Relacionamento",
     items: [
       { title: "Comercial", href: "/comercial", icon: Handshake },
+      { title: "Estratégia", href: "/estrategia", icon: Workflow },
       { title: "Conteúdo", href: "/conteudo", icon: Megaphone },
       { title: "Studio", href: "/studio", icon: Clapperboard },
       { title: "Clientes", href: "/clientes", icon: Building2 },

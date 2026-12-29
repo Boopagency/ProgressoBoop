@@ -1372,6 +1372,37 @@ A Central de Conteúdo: os posts de **todos os clientes juntos**.
   marcadas as frentes que ainda não têm tarefa. As tarefas aparecem em
   Tarefas, no Hoje e no Calendário; o painel da tarefa tem "ver post".
 
+### Estratégia (`/estrategia`)
+
+Uma estratégia por cliente e mês (`content_strategies`, `month` = dia 1), em
+`features/strategy`. Situações: rascunho → aguardando aprovação → ajuste
+pedido → aprovada → encerrada.
+
+- **Quem muda a situação é o banco** (`guard_content_strategy`): a equipe envia,
+  encerra e reabre; aprovar e pedir ajuste só pelo cliente
+  (`portal_review_strategy`). Mudar objetivo, público ou a ideia de uma semana
+  de uma aprovada volta para "aguardando aprovação"; mexer em posts, não.
+- **Posts:** a ligação fica no próprio `content_posts` (`strategy_id`,
+  `strategy_stage`, `strategy_week`, `strategy_reason`). A semana é o plano:
+  trocar `publish_on` não a muda. `sync_post_strategy` garante o mesmo cliente.
+  Aprovar a estratégia não toca em `stage`.
+- **Respostas** (`content_strategy_reviews`): quem, quando, a decisão e os
+  comentários por parte (`objective`, `week_2`, `post_<id>`…). `seen`
+  (`updated_at` da tela) impede aprovar uma versão que acabou de mudar.
+- **Avisos:** a equipe toda pelos tipos que já existiam (`client_approval`,
+  `client_change_request`) e o cliente por `strategy_review`.
+- **Canvas** (`strategy-canvas.tsx`, o mesmo na equipe e no portal): HTML e CSS,
+  sem biblioteca. Num espaço largo (`@4xl`) é um quadro de 1240px com arraste e
+  `zoom` do CSS; estreito, uma coluna. As curvas saem da conta das colunas
+  (`centers`), por isso cada linha do quadro tem colunas iguais.
+- **Portal** (`/portal/estrategia`): lê por `portal_strategies`, que não devolve
+  rascunho nem a imagem de post que ainda não chegou ao cliente. Os comentários
+  ficam na tela até a resposta e vão todos juntos.
+- **Ainda não tem:** duplicar o mês anterior, lembrete ao cliente que não
+  respondeu, resultados e aprendizado do mês.
+- Teste das regras do banco: `strategy-sql.test.mjs` (precisa de um Postgres
+  descartável em `STRATEGY_SQL_TEST_DB`).
+
 ### Studio (`/studio`)
 
 Geração de vídeos dos clientes pela API da Higgsfield (só no servidor).

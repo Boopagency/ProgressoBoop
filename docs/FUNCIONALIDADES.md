@@ -1375,6 +1375,26 @@ naquele aparelho, e tudo continua em Minha conta. No computador, não aparece.
   sem o Drive configurado, os vídeos ficam só na galeria (o link da
   Higgsfield vale 7 dias).
 
+### 2.32 Estratégia do mês (`/estrategia` e `/portal/estrategia`)
+
+- **Visão geral:** todos os clientes no mês, com a situação, quantos posts e
+  quantas etapas estão sem post.
+- **Canvas de um cliente:** em cascata, do objetivo (com o público e o que vamos
+  medir) à ideia de cada semana, às três etapas (Descobrir, Confiar e Chamar; o
+  nome pode mudar) e aos posts, com foto, data, situação e motivo. Arrasta com o
+  mouse, tem zoom e o botão "Ver tudo"; no celular, vira uma coluna.
+- **Editar:** tocar numa parte abre os textos; tocar num post muda a etapa, a
+  semana e o "por que este post existe". "Post em…" usa um post que já existe ou
+  cria um novo.
+- **Avisos de falta:** etapa sem post, post do mês sem etapa e post sem motivo.
+- **Aprovação:** só envia com tudo preenchido. Só o cliente aprova, pelo portal;
+  fica registrado quem e quando. Mudar o objetivo, o público ou a ideia de uma
+  semana depois do ok volta para aprovação (a tela avisa antes de salvar).
+  Aprovar a estratégia não aprova os posts.
+- **No portal:** o mesmo canvas. Enquanto espera resposta, o cliente comenta em
+  qualquer parte ou post e envia tudo num pedido de ajuste, ou aprova. Também
+  abre os meses anteriores.
+
 ## 3. Regras: como os números são calculados
 
 O fuso é o de São Paulo e a semana vai de segunda a domingo.

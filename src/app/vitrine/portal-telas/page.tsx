@@ -8,6 +8,7 @@ import { BRIEFING_SCREENS } from "./briefing/exemplos"
 
 const SCREENS = [
   { href: "/vitrine/portal", title: "Início", text: "O painel, com a data dos posts numa linha só no celular." },
+  { href: "/vitrine/portal-telas/estrategia", title: "Estratégia", text: "O canvas do mês, com comentário em cada parte e a resposta." },
   { href: "/vitrine/portal-telas/calendario", title: "Calendário", text: "O mês com os posts; no celular, os dias em lista." },
   { href: "/vitrine/portal-telas/feed", title: "Feed", text: "A prévia do Instagram, o cartão Instagram e as visualizações." },
   { href: "/vitrine/portal-telas/post", title: "Post para aprovar", text: "Slides, Aprovar e Pedir ajuste e a conversa ao lado." },

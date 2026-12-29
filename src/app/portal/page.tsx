@@ -11,6 +11,7 @@ import { PortalHomeView } from "@/features/portal/home-view"
 import { portalHref } from "@/features/portal/links"
 import { getPortalProjects, getPortalStepApprovals } from "@/features/portal/project-queries"
 import { pickPortalClient, requirePortalUser } from "@/features/portal/session"
+import { getPortalStrategies } from "@/features/strategy/queries"
 import { greetingFor, todayKey } from "@/lib/dates"
 
 export const metadata: Metadata = { title: "Portal" }
@@ -24,19 +25,21 @@ export const metadata: Metadata = { title: "Portal" }
 export default async function PortalPage(props: PageProps<"/portal">) {
   const [user, searchParams] = await Promise.all([requirePortalUser(), props.searchParams])
   const client = pickPortalClient(user, searchParams.cliente)
-  const [posts, steps, projects, messages, finance] = await Promise.all([
+  const [posts, steps, projects, messages, finance, strategies] = await Promise.all([
     getPortalPosts(client.id),
     getPortalStepApprovals(client.id),
     getPortalProjects(client.id),
     getPortalLatestMessages(client.id, HOME_MESSAGES),
     // O aviso é um extra: se o financeiro falhar, o Início abre sem ele.
     getPortalFinance(client.id).catch(() => EMPTY_PORTAL_FINANCE),
+    // Sem a estratégia, o resto do Início abre do mesmo jeito.
+    getPortalStrategies(client.id).catch(() => []),
   ])
   const today = todayKey()
-  const pending = pendingApprovals(posts, steps)
+  const pending = pendingApprovals(posts, steps, strategies)
   const allUpcoming = portalHome(posts, today).upcoming
   const upcoming = allUpcoming.slice(0, HOME_UPCOMING)
-  const href = (path: string) => portalHref(path, client, user.clients)
+  const href = (path: string, extra?: string) => portalHref(path, client, user.clients, extra)
   const overdue = finance.reminders
     ? clientOverdue(client.id, finance.entries, finance.recurrences, today).filter((item) => item.account === "client_revenue")
     : []

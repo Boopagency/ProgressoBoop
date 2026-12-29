@@ -91,6 +91,7 @@ const CLIENT_KINDS = new Set<string>([
   "step_done",
   "file_shared",
   "payment_overdue",
+  "strategy_review",
 ] satisfies PortalNotificationKind[])
 
 function clip(text: string, max: number): string {

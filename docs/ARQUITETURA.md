@@ -1268,7 +1268,7 @@ botão **Novo lançamento** em todas.
   **repetir todo mês** (contrato ou custo fixo, com fim ou número de
   parcelas). Num mês de recorrência dá para mudar só aquele mês, pular o mês
   ou editar a recorrência inteira.
-- **Pagamento em atraso** (migration `20261030120000_portal_finance`): o
+- **Pagamento em atraso** (migration `20261030002148_portal_finance`): o
   `pg_cron` roda `private.notify_finance_overdue()` todo dia às 08:07 de São
   Paulo (11:07 UTC). `private.finance_overdue_charges(dia)` espelha em SQL a
   regra de `overdueItems` (lançamentos de `client_revenue` não pagos nem

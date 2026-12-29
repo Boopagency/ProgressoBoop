@@ -1372,6 +1372,50 @@ A Central de Conteúdo: os posts de **todos os clientes juntos**.
   marcadas as frentes que ainda não têm tarefa. As tarefas aparecem em
   Tarefas, no Hoje e no Calendário; o painel da tarefa tem "ver post".
 
+### Estratégia (`/estrategia`)
+
+Uma estratégia por cliente e mês (`content_strategies`, `month` = dia 1), em
+`features/strategy`. Situações: rascunho → aguardando aprovação → ajuste
+pedido → aprovada → encerrada.
+
+- **Quem muda a situação é o banco** (`guard_content_strategy`): a equipe envia,
+  encerra e reabre; aprovar e pedir ajuste só pelo cliente
+  (`portal_review_strategy`). Mudar objetivo, público ou a ideia de uma semana
+  de uma aprovada volta para "aguardando aprovação"; mexer em posts, não.
+- **Posts:** a ligação fica no próprio `content_posts` (`strategy_id`,
+  `strategy_stage`, `strategy_week`, `strategy_reason`, `strategy_model`). A semana é o plano:
+  trocar `publish_on` não a muda. `sync_post_strategy` garante o mesmo cliente.
+  Aprovar a estratégia não toca em `stage`.
+- **Mini sucesso e modelos:** `discover_goal`, `trust_goal` e `call_goal` dizem o
+  sinal de cada etapa; `models` é a lista do mês, em texto livre (React, tela
+  dividida, podcast…). Um modelo usado só num post também entra na lista
+  (`strategyModels`, sem diferenciar maiúscula nem acento).
+- **Pendências** (`pendingItems` em `logic.ts`, a mesma lista na tela e no
+  conector): uma por tipo de falta, com o lugar de cada uma. Avisam, não
+  impedem; só texto em branco impede de enviar (`missingToSend`).
+- **Respostas** (`content_strategy_reviews`): quem, quando, a decisão e os
+  comentários por parte (`objective`, `week_2`, `post_<id>`…). `seen`
+  (`updated_at` da tela) impede aprovar uma versão que acabou de mudar.
+- **Avisos:** a equipe toda pelos tipos que já existiam (`client_approval`,
+  `client_change_request`) e o cliente por `strategy_review`.
+- **Canvas** (`strategy-canvas.tsx`, o mesmo na equipe e no portal): HTML e CSS,
+  sem biblioteca. Num espaço largo (`@4xl`) é um quadro de 1240px com arraste e
+  `zoom` do CSS; estreito, uma coluna. O objetivo se liga direto às etapas e
+  as curvas saem da conta das colunas (`centers`), por isso elas são iguais. As
+  semanas e os modelos ficam numa faixa acima do quadro e são filtros
+  (`StrategyFocus`): acendem as peças deles e apagam o resto. `showPart` leva
+  até uma parte pelo `data-part`.
+- **Conector do Claude** (`mcp/tools/strategy.ts`): `estrategia_do_mes`,
+  `salvar_estrategia` e `post_na_estrategia`, com as gravações de
+  `strategy/mutations.ts`. Enviar para o cliente, encerrar e reabrir, só na tela.
+- **Portal** (`/portal/estrategia`): lê por `portal_strategies`, que não devolve
+  rascunho nem a imagem de post que ainda não chegou ao cliente. Os comentários
+  ficam na tela até a resposta e vão todos juntos.
+- **Ainda não tem:** duplicar o mês anterior, lembrete ao cliente que não
+  respondeu, resultados e aprendizado do mês.
+- Teste das regras do banco: `strategy-sql.test.mjs` (precisa de um Postgres
+  descartável em `STRATEGY_SQL_TEST_DB`).
+
 ### Studio (`/studio`)
 
 Geração de vídeos dos clientes pela API da Higgsfield (só no servidor).

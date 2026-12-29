@@ -1350,6 +1350,11 @@ export type Database = {
           script: string | null
           slides: Json
           stage: Database["public"]["Enums"]["content_stage"]
+          strategy_id: string | null
+          strategy_model: string | null
+          strategy_reason: string | null
+          strategy_stage: Database["public"]["Enums"]["strategy_stage"] | null
+          strategy_week: number | null
           title: string
           updated_at: string
           video_status: Database["public"]["Enums"]["content_front_status"]
@@ -1386,6 +1391,11 @@ export type Database = {
           script?: string | null
           slides?: Json
           stage?: Database["public"]["Enums"]["content_stage"]
+          strategy_id?: string | null
+          strategy_model?: string | null
+          strategy_reason?: string | null
+          strategy_stage?: Database["public"]["Enums"]["strategy_stage"] | null
+          strategy_week?: number | null
           title: string
           updated_at?: string
           video_status: Database["public"]["Enums"]["content_front_status"]
@@ -1422,6 +1432,11 @@ export type Database = {
           script?: string | null
           slides?: Json
           stage?: Database["public"]["Enums"]["content_stage"]
+          strategy_id?: string | null
+          strategy_model?: string | null
+          strategy_reason?: string | null
+          strategy_stage?: Database["public"]["Enums"]["strategy_stage"] | null
+          strategy_week?: number | null
           title?: string
           updated_at?: string
           video_status?: Database["public"]["Enums"]["content_front_status"]
@@ -1453,6 +1468,129 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_posts_strategy_id_fkey"
+            columns: ["strategy_id"]
+            isOneToOne: false
+            referencedRelation: "content_strategies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      content_strategies: {
+        Row: {
+          audience: string | null
+          call_goal: string | null
+          call_name: string
+          client_id: string
+          created_at: string
+          created_by: string
+          discover_goal: string | null
+          discover_name: string
+          id: string
+          measures: string | null
+          models: string[]
+          month: string
+          objective: string | null
+          status: Database["public"]["Enums"]["strategy_status"]
+          trust_goal: string | null
+          trust_name: string
+          updated_at: string
+          week_ideas: string[]
+        }
+        Insert: {
+          audience?: string | null
+          call_goal?: string | null
+          call_name?: string
+          client_id: string
+          created_at?: string
+          created_by?: string
+          discover_goal?: string | null
+          discover_name?: string
+          id?: string
+          measures?: string | null
+          models?: string[]
+          month: string
+          objective?: string | null
+          status?: Database["public"]["Enums"]["strategy_status"]
+          trust_goal?: string | null
+          trust_name?: string
+          updated_at?: string
+          week_ideas?: string[]
+        }
+        Update: {
+          audience?: string | null
+          call_goal?: string | null
+          call_name?: string
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          discover_goal?: string | null
+          discover_name?: string
+          id?: string
+          measures?: string | null
+          models?: string[]
+          month?: string
+          objective?: string | null
+          status?: Database["public"]["Enums"]["strategy_status"]
+          trust_goal?: string | null
+          trust_name?: string
+          updated_at?: string
+          week_ideas?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_strategies_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_strategies_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      content_strategy_reviews: {
+        Row: {
+          author_id: string | null
+          author_name: string
+          comments: Json
+          created_at: string
+          decision: Database["public"]["Enums"]["client_approval_result"]
+          id: string
+          strategy_id: string
+        }
+        Insert: {
+          author_id?: string | null
+          author_name: string
+          comments?: Json
+          created_at?: string
+          decision: Database["public"]["Enums"]["client_approval_result"]
+          id?: string
+          strategy_id: string
+        }
+        Update: {
+          author_id?: string | null
+          author_name?: string
+          comments?: Json
+          created_at?: string
+          decision?: Database["public"]["Enums"]["client_approval_result"]
+          id?: string
+          strategy_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_strategy_reviews_strategy_id_fkey"
+            columns: ["strategy_id"]
+            isOneToOne: false
+            referencedRelation: "content_strategies"
             referencedColumns: ["id"]
           },
         ]
@@ -3709,6 +3847,15 @@ export type Database = {
         Args: { decision: string; note?: string; target_step: string }
         Returns: string
       }
+      portal_review_strategy: {
+        Args: {
+          comments?: Json
+          decision: string
+          seen: string
+          target_strategy: string
+        }
+        Returns: string
+      }
       portal_send_channel_audio: {
         Args: { audio_path: string; duration_ms: number; target_client: string }
         Returns: string
@@ -3767,6 +3914,7 @@ export type Database = {
           url: string
         }[]
       }
+      portal_strategies: { Args: { target_client: string }; Returns: Json }
       portal_submit_briefing: {
         Args: { target_briefing: string }
         Returns: string
@@ -3906,6 +4054,7 @@ export type Database = {
         | "step_done"
         | "file_shared"
         | "payment_overdue"
+        | "strategy_review"
       communication_channel: "whatsapp" | "email" | "call" | "meeting" | "other"
       communication_kind:
         | "update"
@@ -4002,6 +4151,13 @@ export type Database = {
         | "briefing_submitted"
         | "journey_alert"
       project_status: "planned" | "active" | "paused" | "done" | "canceled"
+      strategy_stage: "discover" | "trust" | "call"
+      strategy_status:
+        | "draft"
+        | "awaiting_approval"
+        | "changes_requested"
+        | "approved"
+        | "closed"
       studio_status:
         | "queued"
         | "in_progress"
@@ -4186,6 +4342,7 @@ export const Constants = {
         "step_done",
         "file_shared",
         "payment_overdue",
+        "strategy_review",
       ],
       communication_channel: ["whatsapp", "email", "call", "meeting", "other"],
       communication_kind: [
@@ -4286,6 +4443,14 @@ export const Constants = {
         "journey_alert",
       ],
       project_status: ["planned", "active", "paused", "done", "canceled"],
+      strategy_stage: ["discover", "trust", "call"],
+      strategy_status: [
+        "draft",
+        "awaiting_approval",
+        "changes_requested",
+        "approved",
+        "closed",
+      ],
       studio_status: [
         "queued",
         "in_progress",

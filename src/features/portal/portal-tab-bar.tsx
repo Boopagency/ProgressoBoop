@@ -13,6 +13,7 @@ import {
   Menu,
   MessagesSquare,
   Wallet,
+  Workflow,
 } from "lucide-react"
 import { usePathname, useSearchParams } from "next/navigation"
 import { useState } from "react"
@@ -28,7 +29,7 @@ import { PersonAvatar } from "@/features/workspace/person-avatar"
 
 /**
  * Menu de baixo do portal no celular: Início, Conteúdo (calendário e feed),
- * Comunicação e Notificações, com as não lidas, e Mais (projetos,
+ * Comunicação e Notificações, com as não lidas, e Mais (estratégia, projetos,
  * documentos, financeiro, indicar, a troca de cliente, a conta e o tema).
  * Com o briefing do cliente pendente, só o Briefing e o Mais (conta, tema,
  * troca de cliente).
@@ -43,6 +44,7 @@ export function PortalTabBar({ user, clients }: { user: AccountDialogUser; clien
   const [accountOpen, setAccountOpen] = useState(false)
   const href = (path: string) => (client ? portalHref(path, client, clients) : path)
   const inMore =
+    section === "/portal/estrategia" ||
     section === "/portal/projetos" ||
     section === "/portal/documentos" ||
     section === "/portal/financeiro" ||
@@ -96,7 +98,7 @@ export function PortalTabBar({ user, clients }: { user: AccountDialogUser; clien
         <TabBarItem title="Mais" icon={Menu} active={inMore || moreOpen} onClick={() => setMoreOpen(true)} />
       </TabBar>
 
-      <MoreSheet open={moreOpen} onOpenChange={setMoreOpen} description="Projetos, documentos, financeiro, indicações, a conta e o tema.">
+      <MoreSheet open={moreOpen} onOpenChange={setMoreOpen} description="Estratégia, projetos, documentos, financeiro, indicações, a conta e o tema.">
         <MoreSheetAccount
           avatar={<PersonAvatar name={user.name} avatarUrl={user.avatarUrl} colorIndex={0} className="size-10" />}
           name={user.name}
@@ -105,6 +107,13 @@ export function PortalTabBar({ user, clients }: { user: AccountDialogUser; clien
         />
         {locked ? null : (
           <MoreSheetSection>
+            <MoreSheetItem
+              href={href("/portal/estrategia")}
+              title="Estratégia"
+              icon={Workflow}
+              active={section === "/portal/estrategia"}
+              onClick={() => closeThen()}
+            />
             <MoreSheetItem
               href={href("/portal/projetos")}
               title="Projetos"

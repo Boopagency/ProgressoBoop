@@ -1236,6 +1236,9 @@ própria conta.
     post (com as imagens dele), o banco de ideias
     (listar, criar, editar, virar post, excluir) e o que está aguardando o
     cliente (posts e etapas de projeto);
+  - **estratégia do mês:** ver do objetivo às peças com as pendências, criar e
+    editar (textos, semanas, etapas com mini sucesso, modelos) e pôr, mudar ou
+    tirar um post. Enviar para o cliente é só na tela;
   - **comunicações:** canais, ler a conversa, escrever (de cliente, interno
     ou conversa direta; no de cliente, também interna, como pedido de ajuste
     ou sobre um projeto), editar e apagar a própria mensagem, resolver
@@ -1374,6 +1377,34 @@ naquele aparelho, e tudo continua em Minha conta. No computador, não aparece.
 - Sem a chave da Higgsfield na Vercel, a tela avisa e o botão fica desligado;
   sem o Drive configurado, os vídeos ficam só na galeria (o link da
   Higgsfield vale 7 dias).
+
+### 2.32 Estratégia do mês (`/estrategia` e `/portal/estrategia`)
+
+- **Visão geral:** todos os clientes no mês, com a situação, quantos posts e
+  quantas etapas estão sem post.
+- **Canvas de um cliente:** em cascata, do objetivo (com o público e o que vamos
+  medir) às três etapas (Descobrir, Confiar e Chamar; o nome pode mudar), cada
+  uma com o seu **mini sucesso** (o sinal de que ela funcionou), aos **modelos**
+  (React, tela dividida, podcast…) e às peças de cada modelo, com o motivo
+  inteiro, formato, semana, data e situação. Arrasta com o mouse, tem zoom e o
+  botão "Ver tudo"; no celular, vira uma coluna.
+- **Faixa de semanas e modelos:** em cima do quadro, a ideia de cada semana e
+  os modelos do mês, com quantos posts cada um tem. Tocar numa semana ou num
+  modelo acende só as peças dele; "Mostrar tudo" volta.
+- **Editar:** tocar numa parte abre os textos; tocar num post muda a etapa, a
+  semana, o modelo e o "por que este post existe". "Post em…" usa um post que já existe ou
+  cria um novo.
+- **Pendências:** o topo conta o que falta (texto em branco, etapa sem post, post
+  do mês sem etapa, post sem motivo, semana sem post e, para quem usa modelos,
+  post sem modelo e modelo sem peça). Tocar numa leva até ela no quadro.
+- **Aprovação:** só texto em branco impede de enviar; com outras pendências, a
+  tela lista o que falta e pede uma confirmação. Só o cliente aprova, pelo portal;
+  fica registrado quem e quando. Mudar o objetivo, o público ou a ideia de uma
+  semana depois do ok volta para aprovação (a tela avisa antes de salvar).
+  Aprovar a estratégia não aprova os posts.
+- **No portal:** o mesmo canvas. Enquanto espera resposta, o cliente comenta em
+  qualquer parte ou post e envia tudo num pedido de ajuste, ou aprova. Também
+  abre os meses anteriores.
 
 ## 3. Regras: como os números são calculados
 

@@ -7,6 +7,7 @@ import { asSlides } from "@/features/content/queries"
 import { refreshAutoPublish } from "@/features/instagram/publish"
 import { removeContentImages } from "@/features/content/storage"
 import { parseFrontTasks, parsePostInput, parsePostPatch } from "@/features/content/validation"
+import type { PostLink } from "@/features/strategy/logic"
 import { formatShortDate } from "@/lib/dates"
 import { CONTENT_FORMAT_LABEL } from "@/lib/labels"
 import type { Json } from "@/lib/supabase/database.types"
@@ -55,7 +56,12 @@ async function pinnedElsewhere(
   return { ok: true, data: count ?? 0 }
 }
 
-export async function insertPost(supabase: SupabaseServerClient, input: unknown): Promise<ActionResult<{ id: string }>> {
+/** Cria o post; `link` já o põe na estratégia do mês (conferido por `parsePostLink`). */
+export async function insertPost(
+  supabase: SupabaseServerClient,
+  input: unknown,
+  link?: PostLink
+): Promise<ActionResult<{ id: string }>> {
   const parsed = parsePostInput(input)
   if (!parsed.ok) return parsed
   if (parsed.value.pinned) {
@@ -65,7 +71,7 @@ export async function insertPost(supabase: SupabaseServerClient, input: unknown)
   }
   const { data, error } = await supabase
     .from("content_posts")
-    .insert({ ...parsed.value, slides: slidesJson(parsed.value.slides) })
+    .insert({ ...parsed.value, slides: slidesJson(parsed.value.slides), ...link })
     .select("id")
     .single()
   if (error) return saveFailure(error, "Não foi possível criar o post.")

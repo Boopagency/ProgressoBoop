@@ -62,7 +62,7 @@ export async function insertDoc(supabase: SupabaseServerClient, userId: string, 
       owner_id: userId,
       summary: suggestion?.summary ?? template?.summary ?? null,
       pinned: suggestion?.pinned ?? false,
-      content: blocks as unknown as Json,
+      content: blocks as unknown as NonNullable<Json>,
       content_text: blocksToText(blocks).slice(0, TEXT_MAX),
       review_every_months: template?.reviewEveryMonths !== undefined ? template.reviewEveryMonths : defaultReview(kind),
       reviewed_on: todayKey(),
@@ -111,7 +111,7 @@ export async function writeDocContent(
   let query = supabase
     .from("docs")
     .update({
-      content: parsed.value as unknown as Json,
+      content: parsed.value as unknown as NonNullable<Json>,
       content_text: blocksToText(parsed.value).slice(0, TEXT_MAX),
     })
     .eq("id", id)

@@ -30,7 +30,7 @@ const PINNED_FULL = {
 } as const
 
 /** Slides para a coluna jsonb. */
-function slidesJson(slides: ContentSlide[]): Json {
+function slidesJson(slides: ContentSlide[]): NonNullable<Json> {
   return slides.map(({ text, image_path }) => ({ text, image_path }))
 }
 

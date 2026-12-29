@@ -2,8 +2,9 @@
 --
 -- Uma estratégia por cliente e por mês: objetivo, público, o que será medido
 -- e a ideia de cada semana. Três etapas fixas (descobrir, confiar e chamar),
--- com o nome que o cliente usar, e cada post do mês ligado a uma etapa e a uma
--- semana, com o motivo de existir.
+-- com o nome que o cliente usar e o mini sucesso de cada uma, os modelos do mês
+-- (React, tela dividida, podcast…) e cada post ligado a uma etapa, a uma semana
+-- e a um modelo, com o motivo de existir.
 --
 --   * `content_strategies`: a estratégia. Situações: rascunho → aguardando
 --     aprovação → ajuste pedido → aprovada → encerrada. A equipe envia,
@@ -18,7 +19,7 @@
 --     vê rascunho). A equipe recebe o aviso de sempre (client_approval ou
 --     client_change_request); o cliente ganha o aviso `strategy_review`.
 --
--- Aditivo para o código que está na main: dois tipos, duas tabelas, quatro
+-- Aditivo para o código que está na main: dois tipos, duas tabelas, cinco
 -- colunas vazias em `content_posts`, um tipo de aviso e funções novas.
 
 -- Tipos -----------------------------------------------------------------------
@@ -50,13 +51,20 @@ create table public.content_strategies (
   discover_name text not null default 'Descobrir' check (char_length(trim(discover_name)) between 1 and 40),
   trust_name text not null default 'Confiar' check (char_length(trim(trust_name)) between 1 and 40),
   call_name text not null default 'Chamar' check (char_length(trim(call_name)) between 1 and 40),
+  -- O mini sucesso de cada etapa: o sinal de que ela funcionou.
+  discover_goal text check (char_length(discover_goal) <= 300),
+  trust_goal text check (char_length(trust_goal) <= 300),
+  call_goal text check (char_length(call_goal) <= 300),
+  -- Os modelos escolhidos para o mês (React, tela dividida, podcast…).
+  models text[] not null default '{}'
+    check (cardinality(models) <= 10 and char_length(array_to_string(models, '')) <= 400),
   created_by uuid not null default auth.uid() references public.profiles (id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (client_id, month)
 );
 comment on table public.content_strategies is
-  'Estratégia do mês de cada cliente: objetivo, público, o que medir, ideia de cada semana, nome das etapas e situação.';
+  'Estratégia do mês de cada cliente: objetivo, público, o que medir, ideia de cada semana, nome e mini sucesso das etapas, modelos e situação.';
 
 create index content_strategies_month_idx on public.content_strategies (month);
 create index content_strategies_created_by_idx on public.content_strategies (created_by);
@@ -84,6 +92,8 @@ alter table public.content_posts
   add column strategy_week smallint check (strategy_week between 1 and 5),
   -- Por que este post existe.
   add column strategy_reason text check (char_length(strategy_reason) <= 1000),
+  -- O modelo da peça (React, tela dividida, podcast…).
+  add column strategy_model text check (char_length(trim(strategy_model)) between 1 and 40),
   -- Ligado é ligado por inteiro: a etapa e a semana.
   add constraint content_posts_strategy_link_check check (
     (strategy_id is null) = (strategy_stage is null) and (strategy_id is null) = (strategy_week is null)
@@ -211,6 +221,7 @@ begin
     new.strategy_stage := null;
     new.strategy_week := null;
     new.strategy_reason := null;
+    new.strategy_model := null;
   elsif not exists (
     select 1 from public.content_strategies s where s.id = new.strategy_id and s.client_id = new.client_id
   ) then
@@ -222,7 +233,7 @@ $$;
 revoke all on function private.sync_post_strategy() from public;
 
 create trigger sync_post_strategy
-  before insert or update of client_id, strategy_id, strategy_stage, strategy_week, strategy_reason on public.content_posts
+  before insert or update of client_id, strategy_id, strategy_stage, strategy_week, strategy_reason, strategy_model on public.content_posts
   for each row execute function private.sync_post_strategy();
 
 -- RLS -------------------------------------------------------------------------
@@ -248,7 +259,7 @@ create policy "equipe vê respostas às estratégias" on public.content_strategy
 
 -- As estratégias do cliente (menos as em rascunho), da mais nova para a mais
 -- antiga, com os posts ligados e as respostas. O post que ainda não chegou ao
--- cliente vai só com o plano (título, formato, data e motivo): sem imagem e
+-- cliente vai só com o plano (título, formato, data, modelo e motivo): sem imagem e
 -- sem a etapa interna.
 create function public.portal_strategies(target_client uuid)
 returns jsonb
@@ -269,6 +280,10 @@ as $$
            'discover_name', s.discover_name,
            'trust_name', s.trust_name,
            'call_name', s.call_name,
+           'discover_goal', s.discover_goal,
+           'trust_goal', s.trust_goal,
+           'call_goal', s.call_goal,
+           'models', s.models,
            'updated_at', s.updated_at,
            'posts', coalesce((
              select jsonb_agg(jsonb_build_object(
@@ -281,6 +296,7 @@ as $$
                       'strategy_stage', p.strategy_stage,
                       'strategy_week', p.strategy_week,
                       'strategy_reason', p.strategy_reason,
+                      'strategy_model', p.strategy_model,
                       'cover_path', case when v.visible then p.cover_path end,
                       'slides', case when v.visible then p.slides else '[]'::jsonb end,
                       'visible', v.visible

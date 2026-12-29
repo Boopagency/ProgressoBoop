@@ -10,6 +10,16 @@ import { DatePicker } from "@/components/date-picker"
 import { EmptyPanel } from "@/components/empty-panel"
 import { PageBody, PageContainer, PageHeader, PageToolbar } from "@/components/layout/page"
 import { SegmentedControl } from "@/components/segmented-control"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -31,32 +41,41 @@ import {
 import {
   changesKeyParts,
   currentApproval,
+  GOAL_MAX,
   IDEA_MAX,
   missingToSend,
+  MODEL_SUGGESTIONS,
+  MODELS_MAX,
   monthName,
   monthWeeks,
   NAME_MAX,
   openComments,
   partLabel,
+  pendingItems,
   REASON_MAX,
   STAGE_ROLE,
   stageName,
   STRATEGY_STAGES,
+  strategyModels,
   TEXT_MAX,
   weekOfDate,
+  type Pending,
   type PostLink,
   type Strategy,
   type StrategyFields,
+  type StrategyFocus,
   type StrategyPart,
   type StrategyPost,
   type StrategyStage,
 } from "@/features/strategy/logic"
 import type { ClientStrategy, StrategySummary } from "@/features/strategy/queries"
-import { StrategyBadge, StrategyCanvas } from "@/features/strategy/strategy-canvas"
+import { showPart, StrategyBadge, StrategyCanvas } from "@/features/strategy/strategy-canvas"
 import { useWorkspace } from "@/features/workspace/workspace-provider"
 import { formatRange, formatShortDate, toDateKey } from "@/lib/dates"
 import { CONTENT_FORMAT_LABEL, CONTENT_FORMATS, CONTENT_STAGE_LABEL } from "@/lib/labels"
+import { foldText } from "@/lib/text"
 import type { ActionResult, ContentFormat, DateKey } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
 /*
  * Estratégia do mês (equipe): a visão geral dos clientes no mês ou, com um
@@ -219,10 +238,11 @@ function EmptyMonth({ clientId, month, today }: { clientId: string; month: DateK
 /* O canvas de um cliente                                              */
 /* ------------------------------------------------------------------ */
 
-type OpenDialog = { kind: "edit"; part: StrategyPart } | { kind: "post"; post: StrategyPost } | { kind: "add"; stage: StrategyStage }
+type OpenDialog = { kind: "edit"; part: StrategyPart | "models" } | { kind: "post"; post: StrategyPost } | { kind: "add"; stage: StrategyStage }
 
 function Board({ strategy, unlinked, today }: { strategy: Strategy; unlinked: StrategyPost[]; today: DateKey }) {
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
+  const [focus, setFocus] = useState<StrategyFocus | null>(null)
   const closed = strategy.status === "closed"
   const comments = openComments(strategy)
   // O que não tem cartão no quadro: o comentário geral e o de um post que saiu da estratégia.
@@ -230,13 +250,27 @@ function Board({ strategy, unlinked, today }: { strategy: Strategy; unlinked: St
     ([part]) => part === "general" || (part.startsWith("post_") && !strategy.posts.some((post) => `post_${post.id}` === part))
   )
   const close = () => setDialog(null)
+  const dated = closed ? [] : unlinked.filter((post) => post.publish_on !== null)
 
   return (
     <>
-      <StatusBar strategy={strategy} today={today} loose={loose} onEdit={closed ? undefined : () => setDialog({ kind: "edit", part: "objective" })} />
+      <StatusBar
+        strategy={strategy}
+        today={today}
+        loose={loose}
+        pending={closed ? [] : pendingItems(strategy, dated)}
+        onShow={(part) => {
+          // Com tudo aceso, a parte está na tela: só então dá para rolar até ela.
+          setFocus(null)
+          requestAnimationFrame(() => showPart(part))
+        }}
+        onEdit={closed ? undefined : () => setDialog({ kind: "edit", part: "objective" })}
+      />
       <StrategyCanvas
         strategy={strategy}
         today={today}
+        focus={focus}
+        onFocus={setFocus}
         comments={comments}
         onPart={closed ? undefined : (part) => setDialog({ kind: "edit", part })}
         partAction="Editar"
@@ -248,7 +282,8 @@ function Board({ strategy, unlinked, today }: { strategy: Strategy; unlinked: St
           </>
         )}
         onAdd={closed ? undefined : (stage) => setDialog({ kind: "add", stage })}
-        unlinked={closed ? [] : unlinked.filter((post) => post.publish_on !== null)}
+        onModels={closed ? undefined : () => setDialog({ kind: "edit", part: "models" })}
+        unlinked={dated}
       />
       <History strategy={strategy} today={today} />
       <Dialog open={dialog !== null} onOpenChange={(open) => (open ? null : close())}>
@@ -265,7 +300,7 @@ function statusText(strategy: Strategy, today: DateKey): string {
   const approved = approval ? `Aprovada por ${approval.author_name} em ${formatShortDate(toDateKey(approval.created_at), today)}.` : ""
   switch (strategy.status) {
     case "draft":
-      return missingToSend(strategy) ?? "Tudo preenchido. O cliente só vê depois que você enviar."
+      return "O cliente só vê depois que você enviar."
     case "awaiting_approval":
       return "O cliente foi avisado. A resposta dele chega nas suas notificações."
     case "changes_requested": {
@@ -285,20 +320,30 @@ function StatusBar({
   strategy,
   today,
   loose,
+  pending: missing,
+  onShow,
   onEdit,
 }: {
   strategy: Strategy
   today: DateKey
   loose: [StrategyPart, string[]][]
+  pending: Pending[]
+  onShow: (part: Pending["targets"][number]["part"]) => void
   onEdit?: () => void
 }) {
   const { error, pending, run } = useAction()
+  const [confirming, setConfirming] = useState(false)
+  const howMany = missing.length === 1 ? "1 pendência" : `${missing.length} pendências`
   const act = (action: (id: string) => Promise<ActionResult>, done: string) => run(() => action(strategy.id), () => toast.success(done))
+  const send = () => act(sendStrategy, "Estratégia enviada para o cliente")
   return (
     <section aria-label="Situação" className="rounded-2xl border bg-card p-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <StrategyBadge status={strategy.status} />
-        <p className="min-w-0 flex-1 text-[13.5px] leading-5 text-muted-foreground">{statusText(strategy, today)}</p>
+        <p className="min-w-0 flex-1 text-[13.5px] leading-5 text-muted-foreground">
+          {missing.length > 0 ? <strong className="font-semibold text-attention-ink">{howMany}. </strong> : null}
+          {statusText(strategy, today)}
+        </p>
         <div className="flex shrink-0 flex-wrap gap-2">
           {onEdit ? (
             <Button variant="outline" size="sm" onClick={onEdit}>
@@ -307,7 +352,10 @@ function StatusBar({
             </Button>
           ) : null}
           {strategy.status === "draft" || strategy.status === "changes_requested" ? (
-            <Button size="sm" disabled={pending} onClick={() => act(sendStrategy, "Estratégia enviada para o cliente")}>
+            <Button size="sm" disabled={pending} 
+              // Com texto em branco nem adianta confirmar: a resposta diz o que falta preencher.
+              onClick={() => (missing.length > 0 && !missingToSend(strategy) ? setConfirming(true) : send())}
+            >
               <Send />
               {strategy.status === "draft" ? "Enviar para aprovação" : "Reenviar para aprovação"}
             </Button>
@@ -327,6 +375,43 @@ function StatusBar({
         </div>
       </div>
       <ErrorText>{error}</ErrorText>
+      {missing.length > 0 ? (
+        <ul aria-label="Pendências" className="mt-3 flex flex-wrap gap-x-5 gap-y-2 border-t pt-3 text-[13px]">
+          {missing.map(({ label, targets }) => (
+            <li key={label} className="flex max-w-full flex-wrap items-center gap-1.5">
+              <span className="flex items-center gap-1.5 text-muted-foreground">
+                <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0 text-attention-ink" />
+                {label}
+              </span>
+              {targets.map((target) => (
+                <button
+                  key={target.part}
+                  type="button"
+                  title="Mostrar no quadro"
+                  onClick={() => onShow(target.part)}
+                  className="max-w-60 cursor-pointer truncate rounded-full border border-attention-line/35 bg-attention-soft px-2.5 py-0.5 font-medium text-attention-ink outline-none transition-colors hover:border-attention-line focus-visible:ring-[3px] focus-visible:ring-ring/40 max-md:py-1.5"
+                >
+                  {target.label}
+                </button>
+              ))}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Enviar com {howMany}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              O cliente vai ver a estratégia assim: {missing.map((item) => `${item.label.toLocaleLowerCase("pt-BR")} (${item.targets.map((target) => target.label).join(", ")})`).join("; ")}.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Voltar</AlertDialogCancel>
+            <AlertDialogAction onClick={send}>Enviar mesmo assim</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {loose.length > 0 ? (
         <ul className="mt-3 space-y-1.5 border-t pt-3 text-[13px] leading-5">
           {loose.map(([part, bodies]) => (
@@ -384,7 +469,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   )
 }
 
-function EditDialog({ strategy, part, onDone }: { strategy: Strategy; part: StrategyPart; onDone: () => void }) {
+function EditDialog({ strategy, part, onDone }: { strategy: Strategy; part: StrategyPart | "models"; onDone: () => void }) {
   const { error, pending, run } = useAction()
   const weeks = monthWeeks(strategy.month)
   const [fields, setFields] = useState<StrategyFields>(() => ({
@@ -395,6 +480,10 @@ function EditDialog({ strategy, part, onDone }: { strategy: Strategy; part: Stra
     discover_name: strategy.discover_name,
     trust_name: strategy.trust_name,
     call_name: strategy.call_name,
+    discover_goal: strategy.discover_goal,
+    trust_goal: strategy.trust_goal,
+    call_goal: strategy.call_goal,
+    models: strategyModels(strategy),
   }))
   const set = (patch: Partial<StrategyFields>) => setFields((current) => ({ ...current, ...patch }))
   const before: StrategyFields = { ...strategy, week_ideas: weeks.map((_, index) => strategy.week_ideas[index] ?? "") }
@@ -420,7 +509,7 @@ function EditDialog({ strategy, part, onDone }: { strategy: Strategy; part: Stra
     <DialogContent className={DIALOG}>
       <DialogHeader>
         <DialogTitle>Editar estratégia</DialogTitle>
-        <DialogDescription>O que o mês precisa conseguir, com quem fala e a ideia de cada semana.</DialogDescription>
+        <DialogDescription>Do objetivo aos modelos: o que o mês precisa conseguir e como.</DialogDescription>
       </DialogHeader>
       <form
         id="estrategia-textos"
@@ -458,15 +547,14 @@ function EditDialog({ strategy, part, onDone }: { strategy: Strategy; part: Stra
             </Field>
           ))}
         </fieldset>
-        <fieldset>
-          <legend className="mb-2 eyebrow text-muted-foreground">Nome das etapas</legend>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {STRATEGY_STAGES.map((stage, index) => (
-              <Field key={stage} label={`Etapa ${index + 1}`}>
+        <fieldset className="space-y-3">
+          <legend className="mb-2 eyebrow text-muted-foreground">Etapas e mini sucessos</legend>
+          {STRATEGY_STAGES.map((stage, index) => (
+            <div key={stage} className="grid gap-3 sm:grid-cols-[1fr_2fr]">
+              <Field label={`Etapa ${index + 1}`}>
                 {(id) => (
                   <Input
                     id={id}
-                    autoFocus={part === `stage_${stage}`}
                     maxLength={NAME_MAX}
                     title={STAGE_ROLE[stage]}
                     value={fields[`${stage}_name`]}
@@ -474,8 +562,24 @@ function EditDialog({ strategy, part, onDone }: { strategy: Strategy; part: Stra
                   />
                 )}
               </Field>
-            ))}
-          </div>
+              <Field label="Mini sucesso">
+                {(id) => (
+                  <Input
+                    id={id}
+                    autoFocus={part === `stage_${stage}`}
+                    maxLength={GOAL_MAX}
+                    placeholder={GOAL_EXAMPLE[stage]}
+                    value={fields[`${stage}_goal`] ?? ""}
+                    onChange={(event) => set({ [`${stage}_goal`]: event.target.value })}
+                  />
+                )}
+              </Field>
+            </div>
+          ))}
+        </fieldset>
+        <fieldset>
+          <legend className="mb-2 eyebrow text-muted-foreground">Modelos do mês</legend>
+          <ModelPicker value={fields.models} onChange={(models) => set({ models })} options={MODEL_SUGGESTIONS} autoFocus={part === "models"} />
         </fieldset>
         {asksAgain ? (
           <p className="flex gap-2 rounded-xl border border-attention-line/30 bg-attention-soft px-3 py-2 text-[13px] leading-5 text-attention-ink">
@@ -494,6 +598,82 @@ function EditDialog({ strategy, part, onDone }: { strategy: Strategy; part: Stra
         </Button>
       </DialogFooter>
     </DialogContent>
+  )
+}
+
+/** Exemplos de mini sucesso: o sinal que mostra que a etapa funcionou. */
+const GOAL_EXAMPLE: Record<StrategyStage, string> = {
+  discover: "Ex.: 200 envios nos Reels",
+  trust: "Ex.: 80 salvamentos e 30 visitas ao perfil",
+  call: "Ex.: 40 mensagens no direct",
+}
+
+/** Escolhe modelos pelas pílulas ou escreve outro. Com `single`, um só (tocar de novo tira). */
+function ModelPicker({
+  value,
+  onChange,
+  options,
+  single = false,
+  autoFocus,
+}: {
+  value: string[]
+  onChange: (value: string[]) => void
+  options: readonly string[]
+  single?: boolean
+  autoFocus?: boolean
+}) {
+  const [other, setOther] = useState("")
+  const same = (a: string) => (b: string) => foldText(a) === foldText(b)
+  const shown = [...options, ...value.filter((model) => !options.some(same(model)))]
+
+  function toggle(model: string) {
+    if (value.some(same(model))) onChange(value.filter((item) => !same(model)(item)))
+    else if (single) onChange([model])
+    else if (value.length < MODELS_MAX) onChange([...value, model])
+  }
+
+  function add() {
+    const name = other.replace(/\s+/g, " ").trim()
+    if (name && !value.some(same(name))) toggle(shown.find(same(name)) ?? name)
+    setOther("")
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {shown.map((model) => {
+        const on = value.some(same(model))
+        return (
+          <button
+            key={model}
+            type="button"
+            aria-pressed={on}
+            onClick={() => toggle(model)}
+            className={cn(
+              "inline-flex h-8 max-w-full cursor-pointer items-center rounded-full border px-3 text-[13px] font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/40",
+              on ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <span className="truncate">{model}</span>
+          </button>
+        )
+      })}
+      <Input
+        aria-label="Outro modelo"
+        placeholder="Outro modelo"
+        maxLength={NAME_MAX}
+        autoFocus={autoFocus}
+        value={other}
+        onChange={(event) => setOther(event.target.value)}
+        // Sair do campo também guarda: ninguém perde o que escreveu por não ter apertado Enter.
+        onBlur={add}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return
+          event.preventDefault()
+          add()
+        }}
+        className="h-8 w-36 text-[13px]"
+      />
+    </div>
   )
 }
 
@@ -524,13 +704,15 @@ function PostDialog({
   const [stage, setStage] = useState<StrategyStage>(post?.strategy_stage ?? initialStage)
   const [chosenWeek, setChosenWeek] = useState<number | null>(post?.strategy_week ?? null)
   const [reason, setReason] = useState(post?.strategy_reason ?? "")
+  const [model, setModel] = useState(post?.strategy_model ?? null)
+  const models = strategyModels(strategy)
 
   const target = post ?? (source === "existing" ? unlinked.find((item) => item.id === existingId) : undefined)
   // Enquanto ninguém escolhe a semana, ela segue a data do post.
   const week = chosenWeek ?? weekOfDate(strategy.month, target ? target.publish_on : publishOn) ?? 1
 
   function submit() {
-    const link: PostLink = { strategy_id: strategy.id, strategy_stage: stage, strategy_week: week, strategy_reason: reason }
+    const link: PostLink = { strategy_id: strategy.id, strategy_stage: stage, strategy_week: week, strategy_reason: reason, strategy_model: model }
     run<unknown>(
       async () => {
         if (target) return linkPost(target.id, link)
@@ -666,6 +848,15 @@ function PostDialog({
                 </Select>
               )}
             </Field>
+          </div>
+          <div role="group" aria-label="Modelo" className="space-y-1.5">
+            <span className="block text-xs font-medium text-foreground">Modelo</span>
+            <ModelPicker
+              single
+              value={model ? [model] : []}
+              onChange={(value) => setModel(value[0] ?? null)}
+              options={models.length > 0 ? models : MODEL_SUGGESTIONS}
+            />
           </div>
           <Field label="Por que este post existe" hint="O cliente lê">
             {(id) => (

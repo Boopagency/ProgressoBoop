@@ -25,6 +25,7 @@ import {
   partLabel,
   stageName,
   type Strategy,
+  type StrategyFocus,
   type StrategyPart,
   type StrategyPost,
 } from "@/features/strategy/logic"
@@ -73,7 +74,7 @@ export function PortalStrategyView({ clientName, strategy, months, today, postHr
             Estratégia de <em>{monthName(strategy.month)}</em>
           </>
         }
-        description="Do objetivo do mês até cada post, e por que ele existe."
+        description="Do objetivo do mês até cada post, e por que ele existe. Toque numa semana ou num modelo para ver só as peças dele."
         actions={
           months.length > 1 ? (
             <nav aria-label="Meses" className="flex max-w-full gap-1.5 overflow-x-auto pb-1">
@@ -102,6 +103,7 @@ function Review({ strategy, today, postHrefs }: { strategy: Strategy; today: Dat
   const awaiting = strategy.status === "awaiting_approval"
   const [drafts, setDrafts] = useState<ReadonlyMap<StrategyPart, string>>(new Map())
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
+  const [focus, setFocus] = useState<StrategyFocus | null>(null)
   const close = () => setDialog(null)
   const count = drafts.size
 
@@ -140,6 +142,8 @@ function Review({ strategy, today, postHrefs }: { strategy: Strategy; today: Dat
         <StrategyCanvas
           strategy={strategy}
           today={today}
+          focus={focus}
+          onFocus={setFocus}
           comments={awaiting ? new Map([...drafts].map(([part, body]) => [part, [body]])) : openComments(strategy)}
           onPart={awaiting ? (part) => setDialog({ kind: "part", part }) : undefined}
           partAction="Comentar"
@@ -306,6 +310,12 @@ function PostDialog({
               {publishLabel(post, today)} · {CONTENT_FORMAT_LABEL[post.format]}
             </dd>
           </div>
+          {post.strategy_model ? (
+            <div>
+              <dt>Modelo</dt>
+              <dd>{post.strategy_model}</dd>
+            </div>
+          ) : null}
           <div>
             <dt>Situação</dt>
             <dd className="flex items-center gap-1.5">

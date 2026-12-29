@@ -119,7 +119,7 @@ test("estratégia do mês no banco", { skip: server ? false : "sem STRATEGY_SQL_
 
   await t.test("o post se liga inteiro, só a uma estratégia do mesmo cliente", () => {
     const link = (post, extra = "strategy_stage = 'trust', strategy_week = 2") =>
-      `update public.content_posts set strategy_id = '${JAN}', ${extra}, strategy_reason = 'motivo' where id = '${post}';`
+      `update public.content_posts set strategy_id = '${JAN}', ${extra}, strategy_reason = 'motivo', strategy_model = 'React' where id = '${post}';`
     fails(TEAM, link(NORTE_POST), /strategy_not_found/)
     fails(TEAM, link(POST, "strategy_stage = 'trust'"), /strategy_link_check/)
     as(TEAM, link(POST))
@@ -142,7 +142,7 @@ test("estratégia do mês no banco", { skip: server ? false : "sem STRATEGY_SQL_
     const post = (postId) => strategy.posts.find((item) => item.id === postId)
     assert.deepEqual([post(POST).visible, post(POST).stage, post(POST).cover_path], [true, "approved", `${AURORA}/a.jpg`])
     assert.deepEqual([post(HIDDEN).visible, post(HIDDEN).stage, post(HIDDEN).cover_path], [false, "production", null])
-    assert.equal(post(HIDDEN).strategy_reason, "motivo")
+    assert.deepEqual([post(HIDDEN).strategy_reason, post(HIDDEN).strategy_model], ["motivo", "React"])
     assert.equal(as(OTHER, `select public.portal_strategies('${AURORA}');`), "[]")
     fails(OTHER, review("approve"), /strategy_not_found/)
   })
@@ -172,7 +172,7 @@ test("estratégia do mês no banco", { skip: server ? false : "sem STRATEGY_SQL_
     assert.equal(row(), "approved")
     assert.equal(psql(stages), before)
     as(TEAM, `update public.content_posts set publish_on = '2027-01-20' where id = '${POST}';`)
-    as(TEAM, `update public.content_strategies set measures = 'Alcance', trust_name = 'Provar' where id = '${JAN}';`)
+    as(TEAM, `update public.content_strategies set measures = 'Alcance', trust_name = 'Provar', trust_goal = '80 salvamentos', models = '{React,Podcast}' where id = '${JAN}';`)
     assert.equal(row(), "approved")
     as(TEAM, `update public.content_strategies set week_ideas = '{Outra}' where id = '${JAN}';`)
     assert.equal(row(), "awaiting_approval")
@@ -186,7 +186,7 @@ test("estratégia do mês no banco", { skip: server ? false : "sem STRATEGY_SQL_
 
   await t.test("post levado para outro cliente se desliga; excluir o cliente leva a estratégia", () => {
     as(TEAM, `update public.content_posts set client_id = '${NORTE}' where id = '${POST}';`)
-    assert.equal(psql(`select strategy_id is null and strategy_stage is null and strategy_reason is null from public.content_posts where id = '${POST}'`), "t")
+    assert.equal(psql(`select strategy_id is null and strategy_stage is null and strategy_reason is null and strategy_model is null from public.content_posts where id = '${POST}'`), "t")
     psql(`delete from public.clients where id = '${AURORA}'`)
     assert.equal(psql("select count(*) from public.content_strategies"), "0")
   })

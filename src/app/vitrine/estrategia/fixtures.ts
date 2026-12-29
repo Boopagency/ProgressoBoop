@@ -14,7 +14,7 @@ function post(
   format: ContentFormat,
   publish_on: DateKey | null,
   stage: ContentStage,
-  link: [StrategyStage, number, string | null] | null,
+  link: [StrategyStage, number, string | null, string] | null,
   image = true
 ): StrategyPost {
   return {
@@ -29,6 +29,7 @@ function post(
     strategy_stage: link?.[0] ?? null,
     strategy_week: link?.[1] ?? null,
     strategy_reason: link?.[2] ?? null,
+    strategy_model: link?.[3] ?? null,
     visible: stage !== "production" && stage !== "internal_review",
   }
 }
@@ -55,14 +56,19 @@ export function vsStrategy(today: DateKey, status: StrategyStatus): Strategy {
     discover_name: "Descobrir",
     trust_name: "Confiar",
     call_name: "Chamar",
+    discover_goal: "200 envios e metade do alcance fora da base",
+    trust_goal: "80 salvamentos e 30 visitas ao perfil",
+    call_goal: "40 pedidos de degustação no direct",
+    models: ["React", "Tela dividida", "Podcast", "Carrossel didático"],
     updated_at: stamp,
     posts: [
-      post(1, "Seu café tem data de torra?", "reels", day(3), "published", ["discover", 1, "Abre a conversa com quem nunca pensou nisso e compra no mercado."]),
-      post(2, "3 sinais de café velho", "carousel", day(5), "approved", ["discover", 1, "Conteúdo para salvar: faz o perfil chegar em quem ainda não segue."]),
-      post(3, "Seu Antônio, 40 anos de lavoura", "reels", day(10), "client_review", ["trust", 2, "Mostra de onde vem o grão e quem responde por ele."]),
-      post(4, "Bastidores da torra de quinta", "stories", day(12), "production", ["trust", 2, null], false),
-      post(5, "O que acontece numa degustação", "carousel", day(17), "client_review", ["trust", 3, "Tira o medo de quem acha que precisa entender de café."]),
-      ...(status === "draft" ? [] : [post(6, "A primeira xícara é nossa", "static", day(24), "production", ["call", 4, "O convite direto, para quem já viu as três semanas anteriores."], false)]),
+      post(1, "Seu café tem data de torra?", "reels", day(3), "published", ["discover", 1, "Abre a conversa com quem nunca pensou nisso e compra no mercado.", "React"]),
+      post(2, "3 sinais de café velho", "carousel", day(5), "approved", ["discover", 1, "Conteúdo para salvar: faz o perfil chegar em quem ainda não segue.", "Carrossel didático"]),
+      post(3, "Seu Antônio, 40 anos de lavoura", "reels", day(10), "client_review", ["trust", 2, "Mostra de onde vem o grão e quem responde por ele.", "Podcast"]),
+      post(4, "Bastidores da torra de quinta", "stories", day(12), "production", ["trust", 2, null, "Tela dividida"], false),
+      post(9, "Provando o café do mercado às cegas", "reels", day(18), "production", ["discover", 3, "Mostra a diferença sem falar mal de ninguém: quem assiste tira a própria conclusão.", "React"]),
+      post(5, "O que acontece numa degustação", "carousel", day(17), "client_review", ["trust", 3, "Tira o medo de quem acha que precisa entender de café.", "Carrossel didático"]),
+      ...(status === "draft" ? [] : [post(6, "A primeira xícara é nossa", "static", day(24), "production", ["call", 4, "O convite direto, para quem já viu as três semanas anteriores.", "Tela dividida"], false)]),
     ],
     reviews:
       status === "changes_requested"

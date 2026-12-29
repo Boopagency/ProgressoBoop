@@ -1,39 +1,43 @@
 "use client"
 
-import { Gauge, Maximize, MessageSquare, Minus, Plus, Target, TriangleAlert, Users, type LucideIcon } from "lucide-react"
+import { Gauge, Maximize, MessageSquare, Minus, PencilLine, Plus, Target, TriangleAlert, Users, X, type LucideIcon } from "lucide-react"
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
 import { publishLabel } from "@/features/content/logic"
 import { FormatIcon } from "@/features/content/post-meta"
-import { postThumbnail } from "@/features/portal/content-logic"
-import { PortalImage } from "@/features/portal/portal-image"
 import {
   emptyStages,
+  inFocus,
   monthName,
   monthWeeks,
   STAGE_ROLE,
+  stageGoal,
+  stageModels,
   stageName,
-  stageWeeks,
   STRATEGY_STAGES,
   STRATEGY_STATUS_LABEL,
+  strategyModels,
   type Strategy,
+  type StrategyFocus,
   type StrategyPart,
   type StrategyPost,
   type StrategyStage,
   type StrategyStatus,
 } from "@/features/strategy/logic"
-import { CONTENT_FORMAT_LABEL } from "@/lib/labels"
 import { formatRange } from "@/lib/dates"
+import { CONTENT_FORMAT_LABEL } from "@/lib/labels"
 import type { DateKey } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 /*
- * O canvas da estratégia, em cascata: objetivo (com o público e o que medir)
- * → ideia de cada semana → etapas → posts. O mesmo para a equipe e para o
- * cliente. Num espaço largo é um quadro de largura fixa, que se arrasta e tem
- * zoom (começa cabendo na tela); num espaço estreito (celular) vira uma coluna.
- * O tamanho vem do próprio espaço (`@container`), não da janela.
+ * A estratégia inteira numa tela, a mesma para a equipe e para o cliente. Em
+ * cima, a faixa das semanas e dos modelos: tocar numa acende só as peças dela.
+ * Embaixo, o quadro em cascata: objetivo (com o público e o que medir) →
+ * etapas, com o mini sucesso de cada uma → modelos → peças. Num espaço largo é
+ * um quadro de largura fixa, que se arrasta e tem zoom (começa cabendo na
+ * tela); num espaço estreito (celular) vira uma coluna. O tamanho vem do
+ * próprio espaço (`@container`), não da janela.
  */
 
 /** Largura do quadro e vão entre os cartões: as linhas são calculadas com eles. */
@@ -44,121 +48,267 @@ const ZOOM_MAX = 1.5
 /** Abaixo disso o texto não se lê: o quadro passa da tela e se arrasta. */
 const FIT_MIN = 0.7
 
+/** Leva até uma parte do quadro (rola a página e o quadro) e pisca a borda dela. */
+export function showPart(part: StrategyPart | StrategyFocus) {
+  const element = [...document.querySelectorAll<HTMLElement>("[data-part]")].find((item) => item.dataset.part === part)
+  if (!element) return
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches
+  element.scrollIntoView({ block: "center", inline: "center", behavior: calm ? "auto" : "smooth" })
+  element.animate(
+    { outline: ["3px solid var(--attention-line)", "3px solid var(--attention-line)", "3px solid transparent"], outlineOffset: ["3px", "3px", "3px"] },
+    { duration: 2200 }
+  )
+}
+
 export interface StrategyCanvasProps {
   strategy: Strategy
   today: DateKey
+  /** A semana ou o modelo aceso; `null`, tudo. */
+  focus: StrategyFocus | null
+  onFocus: (focus: StrategyFocus | null) => void
   /** Comentários por parte: do pedido de ajuste ou os que o cliente está escrevendo. */
   comments: ReadonlyMap<StrategyPart, readonly string[]>
   /** Tocar numa parte (editar ou comentar); sem ele, as partes são só leitura. */
   onPart?: (part: StrategyPart) => void
   /** O que tocar numa parte faz ("Editar" ou "Comentar"), para leitores de tela. */
-  partAction?: string
+  partAction?: "Editar" | "Comentar"
   onPost: (post: StrategyPost) => void
   /** Situação do post, nas palavras de quem vê, com o ponto de cor. */
   postStatus: (post: StrategyPost) => ReactNode
   /** Equipe: põe um post na etapa. Com ele, aparecem os avisos do que falta. */
   onAdd?: (stage: StrategyStage) => void
+  /** Equipe: escolher os modelos do mês. */
+  onModels?: () => void
   /** Equipe: posts com data no mês e sem etapa. */
   unlinked?: readonly StrategyPost[]
 }
 
 export function StrategyCanvas(props: StrategyCanvasProps) {
-  const { strategy, today, comments, onPart, partAction, onPost, postStatus, onAdd, unlinked = [] } = props
-  const weeks = monthWeeks(strategy.month)
+  const { strategy, today, focus, comments, onPart, partAction, onPost, postStatus, onAdd, unlinked = [] } = props
   const team = onAdd !== undefined
   const empty = emptyStages(strategy.posts)
+  const usesModels = strategyModels(strategy).length > 0
   const columns = STRATEGY_STAGES.length + (unlinked.length > 0 ? 1 : 0)
-  const part = (key: StrategyPart) => ({ comments: comments.get(key), onSelect: onPart && (() => onPart(key)), action: partAction })
+  const part = (key: StrategyPart) => ({ part: key, comments: comments.get(key), onSelect: onPart && (() => onPart(key)), action: partAction })
+  /** As etapas com alguma peça acesa (as linhas do objetivo até elas ficam fortes). */
+  const lit = STRATEGY_STAGES.map((stage) => focus === null || strategy.posts.some((post) => post.strategy_stage === stage && inFocus(post, focus)))
 
   return (
-    <CanvasFrame label={`Fluxo da estratégia de ${monthName(strategy.month, today)}`}>
-      <div className="grid gap-5 @4xl:grid-cols-[1fr_1.35fr_1fr] @4xl:items-end">
-        <PartCard
-          {...part("objective")}
-          icon={Target}
-          eyebrow="Objetivo"
-          text={strategy.objective}
-          placeholder="O que este mês precisa conseguir"
-          className="border-glow/50 p-5 shadow-glow @4xl:order-2 [&_[data-text]]:font-display [&_[data-text]]:text-[19px] [&_[data-text]]:leading-7"
-        />
-        <PartCard {...part("audience")} icon={Users} eyebrow="Público" text={strategy.audience} placeholder="Com quem a gente fala" className="@4xl:order-1" />
-        <PartCard {...part("measures")} icon={Gauge} eyebrow="O que vamos medir" text={strategy.measures} placeholder="Como saber se deu certo" className="@4xl:order-3" />
-      </div>
+    <div className="flex min-w-0 flex-col gap-5">
+      <Band {...props} />
+      <CanvasFrame label={`Fluxo da estratégia de ${monthName(strategy.month, today)}`}>
+        <div className="grid gap-5 @4xl:grid-cols-[1fr_1.35fr_1fr] @4xl:items-end">
+          <PartCard
+            {...part("objective")}
+            icon={Target}
+            eyebrow="Objetivo"
+            text={strategy.objective}
+            placeholder="O que este mês precisa conseguir"
+            className="border-glow/50 p-5 shadow-glow @4xl:order-2 [&_[data-text]]:font-display [&_[data-text]]:text-[19px] [&_[data-text]]:leading-7"
+          />
+          <PartCard {...part("audience")} icon={Users} eyebrow="Público" text={strategy.audience} placeholder="Com quem a gente fala" className="@4xl:order-1" />
+          <PartCard {...part("measures")} icon={Gauge} eyebrow="O que vamos medir" text={strategy.measures} placeholder="Como saber se deu certo" className="@4xl:order-3" />
+        </div>
 
-      <Flow from={[BOARD / 2]} to={centers(weeks.length)} />
-      <ol aria-label="Ideia de cada semana" className="grid gap-3 @4xl:gap-5" style={{ gridTemplateColumns: `var(--board-cols, repeat(${weeks.length}, minmax(0, 1fr)))` }}>
-        {weeks.map((week, index) => {
-          const count = strategy.posts.filter((post) => post.strategy_week === index + 1).length
-          return (
-            <li key={week.start} className="flex min-w-0">
+        <Flow to={centers(columns).slice(0, STRATEGY_STAGES.length)} lit={lit} />
+        <ol
+          aria-label="Etapas, modelos e peças"
+          className="grid gap-8 @4xl:items-start @4xl:gap-5"
+          style={{ gridTemplateColumns: `var(--board-cols, repeat(${columns}, minmax(0, 1fr)))` }}
+        >
+          {STRATEGY_STAGES.map((stage, index) => (
+            <li key={stage} className="min-w-0">
               <PartCard
-                {...part(`week_${index + 1}`)}
-                eyebrow={`Semana ${index + 1}`}
-                meta={formatRange(week)}
-                text={strategy.week_ideas[index] ?? null}
-                placeholder="A ideia da semana"
-                footer={count === 1 ? "1 post" : `${count} posts`}
-              />
+                {...part(`stage_${stage}`)}
+                eyebrow={`Etapa ${index + 1}`}
+                title={stageName(strategy, stage)}
+                text={STAGE_ROLE[stage]}
+                className={cn("border-glow/30 bg-brand-soft", !lit[index] && "opacity-40")}
+              >
+                {stageGoal(strategy, stage) || team ? (
+                  <span className="mt-3 block border-t border-glow/25 pt-2.5">
+                    <span className="block eyebrow text-brand-ink">Mini sucesso</span>
+                    <span
+                      className={cn(
+                        "mt-1 block text-[13.5px] leading-5 break-words whitespace-pre-line",
+                        stageGoal(strategy, stage) ? "font-medium text-foreground" : "text-subtle-foreground"
+                      )}
+                    >
+                      {stageGoal(strategy, stage) ?? "O sinal de que esta etapa funcionou"}
+                    </span>
+                  </span>
+                ) : null}
+              </PartCard>
+              <div className="relative ml-4 flex flex-col gap-4 border-l border-glow/40 pt-4 pl-5">
+                {stageModels(strategy, stage).map(({ model, posts }) => (
+                  <section
+                    key={model ?? ""}
+                    aria-label={model ?? "Sem modelo"}
+                    className={cn("flex flex-col gap-2", !posts.some((post) => inFocus(post, focus)) && "@max-4xl:hidden")}
+                  >
+                    {usesModels ? (
+                      <h3
+                        className={cn(
+                          "relative text-[13px] font-semibold transition-opacity",
+                          model ? "text-foreground" : "text-muted-foreground",
+                          !posts.some((post) => inFocus(post, focus)) && "opacity-40"
+                        )}
+                      >
+                        <span aria-hidden="true" className="absolute top-1/2 -left-[23.5px] size-1.5 -translate-y-1/2 rounded-full bg-glow" />
+                        {model ?? (team ? "Sem modelo" : "Outros")}
+                        <span className="ml-1.5 font-normal text-subtle-foreground tabular-nums">{posts.length}</span>
+                      </h3>
+                    ) : null}
+                    {posts.map((post) => (
+                      <PostCard
+                        key={post.id}
+                        post={post}
+                        today={today}
+                        status={postStatus(post)}
+                        comments={comments.get(`post_${post.id}`)}
+                        team={team}
+                        dim={!inFocus(post, focus)}
+                        onOpen={() => onPost(post)}
+                      />
+                    ))}
+                  </section>
+                ))}
+                {empty.includes(stage) ? (
+                  <Missing alert={team}>{team ? "Etapa sem nenhum post" : "Os posts desta etapa entram aqui"}</Missing>
+                ) : !lit[index] ? (
+                  <p className="text-[13px] text-muted-foreground @4xl:hidden">Nada desta seleção nesta etapa</p>
+                ) : null}
+                {onAdd ? (
+                  <Button type="button" variant="outline" size="sm" onClick={() => onAdd(stage)} className="self-start">
+                    <Plus />
+                    Post em {stageName(strategy, stage)}
+                  </Button>
+                ) : null}
+              </div>
+            </li>
+          ))}
+          {unlinked.length > 0 ? (
+            <li className="flex min-w-0 flex-col gap-3 rounded-2xl border border-dashed border-attention-line p-3">
+              <Missing alert>{unlinked.length === 1 ? "1 post do mês sem etapa" : `${unlinked.length} posts do mês sem etapa`}</Missing>
+              {unlinked.map((post) => (
+                <PostCard key={post.id} post={post} today={today} status={postStatus(post)} team={false} dim={focus !== null} onOpen={() => onPost(post)} />
+              ))}
+            </li>
+          ) : null}
+        </ol>
+      </CanvasFrame>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* A faixa: semanas e modelos                                          */
+/* ------------------------------------------------------------------ */
+
+function Band({ strategy, focus, onFocus, comments, onPart, partAction = "Editar", onAdd, onModels }: StrategyCanvasProps) {
+  const team = onAdd !== undefined
+  const weeks = monthWeeks(strategy.month)
+  const models = strategyModels(strategy)
+  const toggle = (next: StrategyFocus) => onFocus(focus === next ? null : next)
+  const total = (key: StrategyFocus) => strategy.posts.filter((post) => inFocus(post, key)).length
+  const ActionIcon = partAction === "Editar" ? PencilLine : MessageSquare
+
+  return (
+    <section aria-label="Semanas e modelos" className="@container flex flex-col gap-3">
+      <ol
+        aria-label="Semanas"
+        className="grid gap-2 @max-4xl:-mx-1 @max-4xl:snap-x @max-4xl:auto-cols-[72%] @max-4xl:grid-flow-col @max-4xl:overflow-x-auto @max-4xl:p-1 @4xl:grid-cols-[repeat(var(--weeks),minmax(0,1fr))]"
+        style={{ "--weeks": weeks.length } as CSSProperties}
+      >
+        {weeks.map((range, index) => {
+          const key = `week_${index + 1}` as const
+          const posts = total(key)
+          const idea = strategy.week_ideas[index]
+          return (
+            <li
+              key={range.start}
+              data-part={key}
+              className={cn(
+                "relative flex min-w-0 snap-start flex-col rounded-2xl border bg-card transition-[border-color,box-shadow]",
+                focus === key ? "border-glow shadow-glow" : "has-[[aria-pressed]:hover]:border-glow/60"
+              )}
+            >
+              <button
+                type="button"
+                aria-pressed={focus === key}
+                onClick={() => toggle(key)}
+                className="flex flex-1 cursor-pointer flex-col rounded-2xl px-3.5 pt-3 pb-2.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40"
+              >
+                <span className="flex items-center gap-2 eyebrow text-muted-foreground">
+                  <span className="shrink-0">Semana {index + 1}</span>
+                  {/* O mês já está no título da tela: aqui bastam os dias. */}
+                  <span title={formatRange(range)} className="ml-auto shrink-0 font-sans text-[11.5px] tracking-normal text-subtle-foreground normal-case">
+                    {Number(range.start.slice(8))} a {Number(range.end.slice(8))}
+                  </span>
+                </span>
+                <span className={cn("mt-1 flex-1 text-[13px] leading-[1.4] break-words whitespace-pre-line", idea ? "text-foreground" : "text-subtle-foreground")}>
+                  {idea || "A ideia da semana"}
+                </span>
+                <span className={cn("mt-2 text-xs tabular-nums", team && posts === 0 ? "font-medium text-attention-ink" : "text-subtle-foreground")}>
+                  {posts === 0 ? "Nenhum post" : posts === 1 ? "1 post" : `${posts} posts`}
+                </span>
+                <Comments items={comments.get(key) ?? []} />
+              </button>
+              {onPart ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`${partAction} a semana ${index + 1}`}
+                  title={partAction}
+                  onClick={() => onPart(key)}
+                  className="absolute right-1.5 bottom-1.5 size-7 text-muted-foreground"
+                >
+                  <ActionIcon className="size-3.5" />
+                </Button>
+              ) : null}
             </li>
           )
         })}
       </ol>
-
-      <Flow from={centers(weeks.length)} to={centers(columns).slice(0, STRATEGY_STAGES.length)} />
-      <ol aria-label="Etapas e posts" className="grid gap-8 @4xl:items-start @4xl:gap-5" style={{ gridTemplateColumns: `var(--board-cols, repeat(${columns}, minmax(0, 1fr)))` }}>
-        {STRATEGY_STAGES.map((stage, index) => (
-          <li key={stage} className="min-w-0">
-            <PartCard
-              {...part(`stage_${stage}`)}
-              eyebrow={`Etapa ${index + 1}`}
-              title={stageName(strategy, stage)}
-              text={STAGE_ROLE[stage]}
-              className="border-glow/30 bg-brand-soft"
-            />
-            <div className="relative ml-4 flex flex-col gap-3 border-l border-glow/40 pt-4 pl-5">
-              {stageWeeks(strategy.posts, stage).map(({ week, posts }) => (
-                <section key={week} aria-label={`Semana ${week}`} className="flex flex-col gap-2">
-                  <h3 className="relative eyebrow text-brand-ink">
-                    <span aria-hidden="true" className="absolute top-1/2 -left-[23.5px] size-1.5 -translate-y-1/2 rounded-full bg-glow" />
-                    Semana {week}
-                  </h3>
-                  {posts.map((post) => (
-                    <PostCard
-                      key={post.id}
-                      post={post}
-                      today={today}
-                      status={postStatus(post)}
-                      comments={comments.get(`post_${post.id}`)}
-                      team={team}
-                      onOpen={() => onPost(post)}
-                    />
-                  ))}
-                </section>
-              ))}
-              {empty.includes(stage) ? (
-                <Missing alert={team}>{team ? "Etapa sem nenhum post" : "Os posts desta etapa entram aqui"}</Missing>
-              ) : null}
-              {onAdd ? (
-                <Button type="button" variant="outline" size="sm" onClick={() => onAdd(stage)} className="self-start">
-                  <Plus />
-                  Post em {stageName(strategy, stage)}
-                </Button>
-              ) : null}
-            </div>
-          </li>
-        ))}
-        {unlinked.length > 0 ? (
-          <li className="flex min-w-0 flex-col gap-3 rounded-2xl border border-dashed border-attention-line p-3">
-            <Missing alert>
-              {unlinked.length === 1 ? "1 post do mês sem etapa" : `${unlinked.length} posts do mês sem etapa`}
-            </Missing>
-            {unlinked.map((post) => (
-              <PostCard key={post.id} post={post} today={today} status={postStatus(post)} team={false} onOpen={() => onPost(post)} />
-            ))}
-          </li>
-        ) : null}
-      </ol>
-    </CanvasFrame>
+      {models.length > 0 || onModels ? (
+        <div role="group" aria-label="Modelos" className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 eyebrow text-muted-foreground">Modelos</span>
+          {models.map((model) => {
+            const key = `model_${model}` as const
+            const posts = total(key)
+            return (
+              <button
+                key={model}
+                type="button"
+                data-part={key}
+                aria-pressed={focus === key}
+                onClick={() => toggle(key)}
+                className={cn(
+                  "inline-flex h-8 max-w-full cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/40",
+                  focus === key ? "border-primary bg-primary text-primary-foreground shadow-glow" : "bg-card text-foreground hover:border-glow/60"
+                )}
+              >
+                <span className="truncate">{model}</span>
+                <span className={cn("tabular-nums", focus === key ? "opacity-80" : team && posts === 0 ? "text-attention-ink" : "text-subtle-foreground")}>{posts}</span>
+              </button>
+            )
+          })}
+          {onModels ? (
+            <Button type="button" variant="ghost" size="sm" onClick={onModels} className="text-muted-foreground">
+              <Plus />
+              {models.length > 0 ? "Modelos" : "Escolher os modelos do mês"}
+            </Button>
+          ) : null}
+          {focus ? (
+            <Button type="button" variant="ghost" size="sm" onClick={() => onFocus(null)} className="ml-auto">
+              <X />
+              Mostrar tudo
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
   )
 }
 
@@ -264,21 +414,20 @@ function centers(count: number): number[] {
   return Array.from({ length: count }, (_, index) => index * (column + GAP) + column / 2)
 }
 
-/** As linhas de um nível para o outro, passando pelo meio; na coluna, um traço só. */
-function Flow({ from, to }: { from: number[]; to: number[] }) {
-  const middle = BOARD / 2
-  const height = from.length > 1 ? 88 : 52
-  const knot = from.length > 1 ? height / 2 : 0
-  const curve = (x1: number, y1: number, x2: number, y2: number) => `M${x1} ${y1}C${x1} ${(y1 + y2) / 2} ${x2} ${(y1 + y2) / 2} ${x2} ${y2}`
+/** As linhas do objetivo até cada etapa; na coluna, um traço só. */
+function Flow({ to, lit }: { to: number[]; lit: boolean[] }) {
+  const height = 64
   return (
     <>
       <span aria-hidden="true" className="mx-auto block h-6 w-px bg-glow/50 @4xl:hidden" />
-      <svg aria-hidden="true" width={BOARD} height={height} className="hidden overflow-visible fill-none stroke-glow/60 stroke-[1.5] @4xl:block">
-        {knot > 0 ? from.map((x) => <path key={x} d={curve(x, 0, middle, knot)} />) : null}
-        {to.map((x) => (
-          <path key={x} d={curve(middle, knot, x, height)} />
+      <svg aria-hidden="true" width={BOARD} height={height} className="hidden overflow-visible fill-none stroke-glow stroke-[1.75] @4xl:block">
+        {to.map((x, index) => (
+          <path
+            key={x}
+            d={`M${BOARD / 2} 0C${BOARD / 2} ${height / 2} ${x} ${height / 2} ${x} ${height}`}
+            className={cn("transition-opacity", lit[index] ? "opacity-80" : "opacity-20")}
+          />
         ))}
-        {knot > 0 ? <circle cx={middle} cy={knot} r={3.5} className="fill-glow stroke-none" /> : null}
       </svg>
     </>
   )
@@ -309,25 +458,25 @@ const CLICKABLE =
   "cursor-pointer outline-none transition-[border-color,box-shadow] hover:border-glow/60 hover:shadow-glow focus-visible:ring-[3px] focus-visible:ring-ring/40"
 
 function PartCard({
+  part,
   icon: Icon,
   eyebrow,
-  meta,
   title,
   text,
   placeholder,
-  footer,
+  children,
   comments = [],
   onSelect,
   action,
   className,
 }: {
+  part: StrategyPart
   icon?: LucideIcon
   eyebrow: string
-  meta?: string
   title?: string
   text: string | null
   placeholder?: string
-  footer?: string
+  children?: ReactNode
   comments?: readonly string[]
   onSelect?: () => void
   action?: string
@@ -338,7 +487,6 @@ function PartCard({
       <span className="flex items-center gap-2 eyebrow text-muted-foreground">
         {Icon ? <Icon aria-hidden="true" className="size-3.5 text-brand-ink" /> : null}
         {eyebrow}
-        {meta ? <span className="ml-auto truncate font-sans text-[11.5px] tracking-normal text-subtle-foreground normal-case">{meta}</span> : null}
       </span>
       {title ? <span className="mt-1.5 block font-display text-lg font-medium tracking-tight text-foreground">{title}</span> : null}
       <span
@@ -347,25 +495,27 @@ function PartCard({
       >
         {text || placeholder}
       </span>
-      {footer ? <span className="mt-2 block text-xs text-subtle-foreground tabular-nums">{footer}</span> : null}
+      {children}
       <Comments items={comments} />
     </>
   )
-  if (!onSelect) return <div className={cn(CARD, "p-4", className)}>{content}</div>
+  if (!onSelect) return <div data-part={part} className={cn(CARD, "p-4", className)}>{content}</div>
   return (
-    <button type="button" onClick={onSelect} title={action} className={cn(CARD, CLICKABLE, "flex flex-col items-stretch p-4", className)}>
+    <button type="button" data-part={part} onClick={onSelect} title={action} className={cn(CARD, CLICKABLE, "flex flex-col items-stretch p-4", className)}>
       <span className="sr-only">{action}: </span>
       {content}
     </button>
   )
 }
 
+/** Uma peça: o título, por que ela existe (inteiro, é o que mais importa) e, embaixo, o formato, a semana, a data e a situação. */
 function PostCard({
   post,
   today,
   status,
   comments = [],
   team,
+  dim,
   onOpen,
 }: {
   post: StrategyPost
@@ -374,32 +524,31 @@ function PostCard({
   comments?: readonly string[]
   /** A equipe vê quando falta o motivo. */
   team: boolean
+  /** Fora da semana ou do modelo aceso: apagada no quadro, some na coluna. */
+  dim: boolean
   onOpen: () => void
 }) {
-  const image = postThumbnail(post)
-  const icon = (
-    <span className="flex size-full items-center justify-center text-subtle-foreground">
-      <FormatIcon format={post.format} className="size-4" />
-    </span>
-  )
   return (
-    <button type="button" onClick={onOpen} className={cn(CARD, CLICKABLE, "flex gap-3 p-2.5")}>
-      <span className="relative aspect-[3/4] w-14 shrink-0 self-start overflow-hidden rounded-lg bg-muted">
-        {image ? <PortalImage path={image} fallback={icon} /> : icon}
+    <button
+      type="button"
+      data-part={`post_${post.id}`}
+      onClick={onOpen}
+      className={cn(CARD, CLICKABLE, "flex flex-col items-stretch px-3.5 py-3 transition-[border-color,box-shadow,opacity]", dim && "opacity-25 @max-4xl:hidden")}
+    >
+      <span className="text-sm leading-5 font-semibold break-words text-foreground">{post.title}</span>
+      {post.strategy_reason ? (
+        <span className="mt-1 text-[13.5px] leading-5 break-words whitespace-pre-line text-foreground/85">{post.strategy_reason}</span>
+      ) : team ? (
+        <span className="mt-1 text-[13px] text-attention-ink">Falta dizer por que ele existe</span>
+      ) : null}
+      <span className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground tabular-nums">
+        <FormatIcon format={post.format} />
+        <span aria-hidden="true">{CONTENT_FORMAT_LABEL[post.format]}</span>
+        {post.strategy_week ? <span>· Semana {post.strategy_week}</span> : null}
+        <span>· {publishLabel(post, today)}</span>
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-[13.5px] leading-[1.35] font-medium text-foreground">{post.title}</span>
-        <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
-          {CONTENT_FORMAT_LABEL[post.format]} · {publishLabel(post, today)}
-        </span>
-        <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">{status}</span>
-        {post.strategy_reason ? (
-          <span className="mt-1.5 line-clamp-2 text-xs leading-4 text-foreground/80">{post.strategy_reason}</span>
-        ) : team ? (
-          <span className="mt-1.5 block text-xs text-attention-ink">Falta dizer por que ele existe</span>
-        ) : null}
-        <Comments items={comments} />
-      </span>
+      <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">{status}</span>
+      <Comments items={comments} />
     </button>
   )
 }

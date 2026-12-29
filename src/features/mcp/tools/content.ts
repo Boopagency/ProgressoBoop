@@ -265,7 +265,7 @@ function readPostPatch(args: Args, context: McpContext, directory: Directory, cu
   return { ok: true, value: patch }
 }
 
-async function findPost(context: McpContext, query: string): Promise<Parsed<ContentPost>> {
+export async function findPost(context: McpContext, query: string): Promise<Parsed<ContentPost>> {
   const { data, error } = await context.supabase
     .from("content_posts")
     .select("id, title, client_id, publish_on")
@@ -280,7 +280,7 @@ async function findPost(context: McpContext, query: string): Promise<Parsed<Cont
   return post ? { ok: true, value: post } : { ok: false, error: "Esse post não existe mais." }
 }
 
-const POST_ARG = { type: "string", description: "Id do post (de preferência) ou o título." } as const
+export const POST_ARG = { type: "string", description: "Id do post (de preferência) ou o título." } as const
 
 const viewPost: Tool<McpContext> = {
   name: "ver_post",

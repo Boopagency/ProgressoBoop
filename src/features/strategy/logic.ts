@@ -1,6 +1,7 @@
 import { comparePosts } from "@/features/content/logic"
 import { addDaysToKey, daysBetween, formatMonthYear, isDateKey, isWithin, monthRangeOf, weekRangeOf, type DateRange } from "@/lib/dates"
 import type { ContentFormat, ContentSlide, ContentStage, DateKey, Timestamp } from "@/lib/types"
+import { foldText } from "@/lib/text"
 import { isUuid } from "@/lib/utils"
 
 /*
@@ -10,8 +11,11 @@ import { isUuid } from "@/lib/utils"
  *   aprovação → ajuste pedido → aprovada → encerrada. Só o cliente aprova.
  * - As semanas dividem o mês inteiro (de segunda a domingo); a ponta com menos
  *   de 4 dias se junta à semana vizinha. Dá sempre 4 ou 5.
- * - Cada post fica numa etapa e numa semana, com o motivo. A semana é o plano:
- *   trocar a data do post não a muda, nem pede nova aprovação.
+ * - A cascata: objetivo → etapas, cada uma com o seu mini sucesso → modelos
+ *   (React, tela dividida, podcast…) → peças.
+ * - Cada post fica numa etapa e numa semana, com o modelo e o motivo. A semana
+ *   é o plano: trocar a data do post não a muda, nem pede nova aprovação.
+ * - As pendências avisam, mas não impedem de enviar; só texto em branco impede.
  * - Mudar o objetivo, o público ou a ideia de uma semana depois do ok volta
  *   para aprovação (o banco faz; `changesKeyParts` só avisa antes).
  */
@@ -50,6 +54,8 @@ export interface StrategyPost {
   strategy_week: number | null
   /** Por que este post existe. */
   strategy_reason: string | null
+  /** O modelo da peça ("React", "Tela dividida", "Podcast"). */
+  strategy_model: string | null
   /** No portal: o post já chegou ao cliente (dá para abrir). */
   visible: boolean
 }
@@ -85,6 +91,12 @@ export interface Strategy {
   discover_name: string
   trust_name: string
   call_name: string
+  /** O mini sucesso de cada etapa. */
+  discover_goal: string | null
+  trust_goal: string | null
+  call_goal: string | null
+  /** Os modelos escolhidos para o mês. */
+  models: string[]
   updated_at: Timestamp
   posts: StrategyPost[]
   /** Da mais nova para a mais antiga. */
@@ -156,14 +168,40 @@ export function stageName(names: StageNames, stage: StrategyStage): string {
   return names[`${stage}_name`]
 }
 
-/** Posts de uma etapa por semana (só as que têm post), na ordem de publicação. */
-export function stageWeeks(posts: readonly StrategyPost[], stage: StrategyStage): { week: number; posts: StrategyPost[] }[] {
-  const weeks = new Map<number, StrategyPost[]>()
-  for (const post of posts) {
-    if (post.strategy_stage !== stage || post.strategy_week === null) continue
-    weeks.set(post.strategy_week, [...(weeks.get(post.strategy_week) ?? []), post])
-  }
-  return [...weeks].sort(([a], [b]) => a - b).map(([week, list]) => ({ week, posts: list.sort(comparePosts) }))
+/** O sinal de que a etapa funcionou ("200 envios"). */
+export function stageGoal(strategy: Pick<Strategy, "discover_goal" | "trust_goal" | "call_goal">, stage: StrategyStage): string | null {
+  return strategy[`${stage}_goal`]
+}
+
+const sameModel = (a: string, b: string) => foldText(a) === foldText(b)
+
+/** Os modelos do mês: os escolhidos, na ordem, e os que só aparecem num post. */
+export function strategyModels(strategy: Pick<Strategy, "models" | "posts">): string[] {
+  return uniqueModels([...strategy.models, ...strategy.posts.flatMap((post) => post.strategy_model ?? [])])
+}
+
+function uniqueModels(models: readonly string[]): string[] {
+  return models.filter((model, index) => models.findIndex((other) => sameModel(other, model)) === index)
+}
+
+/** As peças de uma etapa por modelo, na ordem dos modelos do mês; `null` são as que não têm modelo. */
+export function stageModels(strategy: Pick<Strategy, "models" | "posts">, stage: StrategyStage): { model: string | null; posts: StrategyPost[] }[] {
+  const posts = strategy.posts.filter((post) => post.strategy_stage === stage).sort(comparePosts)
+  return [...strategyModels(strategy), null]
+    .map((model) => ({
+      model,
+      posts: posts.filter((post) => (model === null ? post.strategy_model === null : post.strategy_model !== null && sameModel(post.strategy_model, model))),
+    }))
+    .filter((group) => group.posts.length > 0)
+}
+
+/** O que está aceso no quadro: as peças de uma semana ou as de um modelo. */
+export type StrategyFocus = `week_${number}` | `model_${string}`
+
+export function inFocus(post: StrategyPost, focus: StrategyFocus | null): boolean {
+  if (focus === null) return true
+  if (focus.startsWith("week_")) return post.strategy_week === Number(focus.slice(5))
+  return post.strategy_model !== null && sameModel(post.strategy_model, focus.slice(6))
 }
 
 /** Etapas que ainda não têm nenhum post. */
@@ -209,16 +247,32 @@ export const IDEA_MAX = 900
 export const NAME_MAX = 40
 export const REASON_MAX = 1000
 export const COMMENT_MAX = 2000
+export const GOAL_MAX = 300
+export const MODELS_MAX = 10
+
+/** Modelos para começar; cada estratégia aceita outros. */
+export const MODEL_SUGGESTIONS = ["React", "Tela dividida", "Podcast", "Falando para a câmera", "Bastidor", "Carrossel didático", "Antes e depois"]
 
 export type StrategyFields = Pick<
   Strategy,
-  "objective" | "audience" | "measures" | "week_ideas" | "discover_name" | "trust_name" | "call_name"
+  | "objective"
+  | "audience"
+  | "measures"
+  | "week_ideas"
+  | "discover_name"
+  | "trust_name"
+  | "call_name"
+  | "discover_goal"
+  | "trust_goal"
+  | "call_goal"
+  | "models"
 >
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; error: string }
 
 const record = (raw: unknown) => (typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {})
 const clean = (value: unknown) => (typeof value === "string" ? value.replace(/\r\n?/g, "\n").trim() : "")
+const cleanName = (value: unknown) => clean(value).replace(/\s+/g, " ")
 
 export function parseStrategyFields(raw: unknown, month: DateKey): Parsed<StrategyFields> {
   const input = record(raw)
@@ -227,8 +281,14 @@ export function parseStrategyFields(raw: unknown, month: DateKey): Parsed<Strate
   const ideas = Array.isArray(input.week_ideas) ? input.week_ideas : []
   const weekIdeas = monthWeeks(month).map((_, index) => clean(ideas[index]))
   if (weekIdeas.some((idea) => idea.length > IDEA_MAX)) return { ok: false, error: `A ideia da semana tem até ${IDEA_MAX} letras.` }
-  const names = STRATEGY_STAGES.map((stage) => clean(input[`${stage}_name`]).replace(/\s+/g, " "))
+  const names = STRATEGY_STAGES.map((stage) => cleanName(input[`${stage}_name`]))
   if (names.some((name) => !name || name.length > NAME_MAX)) return { ok: false, error: `Dê um nome de até ${NAME_MAX} letras a cada etapa.` }
+  const goals = STRATEGY_STAGES.map((stage) => clean(input[`${stage}_goal`]))
+  if (goals.some((goal) => goal.length > GOAL_MAX)) return { ok: false, error: `Cada mini sucesso tem até ${GOAL_MAX} letras.` }
+  const models = uniqueModels((Array.isArray(input.models) ? input.models : []).map(cleanName).filter(Boolean))
+  if (models.length > MODELS_MAX || models.some((model) => model.length > NAME_MAX)) {
+    return { ok: false, error: `Escolha até ${MODELS_MAX} modelos, com nomes de até ${NAME_MAX} letras.` }
+  }
   return {
     ok: true,
     value: {
@@ -239,6 +299,10 @@ export function parseStrategyFields(raw: unknown, month: DateKey): Parsed<Strate
       discover_name: names[0]!,
       trust_name: names[1]!,
       call_name: names[2]!,
+      discover_goal: goals[0] || null,
+      trust_goal: goals[1] || null,
+      call_goal: goals[2] || null,
+      models,
     },
   }
 }
@@ -255,6 +319,40 @@ export function missingToSend(strategy: Pick<Strategy, "month" | "objective" | "
   return missing.length > 0 ? `Falta preencher ${missing.join(", ")}.` : null
 }
 
+/** Um tipo de falta e onde está cada uma (`part` é o lugar no quadro). */
+export interface Pending {
+  label: string
+  targets: { part: StrategyPart | StrategyFocus; label: string }[]
+}
+
+/** O que ainda falta na estratégia. `unlinked`: os posts com data no mês e sem etapa. */
+export function pendingItems(strategy: Strategy, unlinked: readonly StrategyPost[]): Pending[] {
+  const { posts } = strategy
+  const ofPosts = (list: readonly StrategyPost[]) => list.map((post) => ({ part: `post_${post.id}` as const, label: post.title }))
+  const weeks = monthWeeks(strategy.month).map((_, index) => ({ part: `week_${index + 1}` as const, label: `Semana ${index + 1}`, week: index + 1 }))
+  const models = strategyModels(strategy)
+  const texts = (["objective", "audience", "measures"] as const).filter((part) => !strategy[part]?.trim())
+  return [
+    {
+      label: "Texto em branco",
+      targets: [
+        ...texts.map((part) => ({ part, label: partLabel(strategy, part) })),
+        ...weeks.filter(({ week }) => !strategy.week_ideas[week - 1]?.trim()),
+      ],
+    },
+    { label: "Etapa sem post", targets: emptyStages(posts).map((stage) => ({ part: `stage_${stage}` as const, label: stageName(strategy, stage) })) },
+    { label: "Post sem etapa", targets: ofPosts(unlinked) },
+    { label: "Post sem motivo", targets: ofPosts(posts.filter((post) => !post.strategy_reason)) },
+    { label: "Semana sem post", targets: weeks.filter(({ week }) => !posts.some((post) => post.strategy_week === week)) },
+    // Sem nenhum modelo escolhido, a estratégia não usa modelos: não há o que cobrar.
+    { label: "Post sem modelo", targets: models.length > 0 ? ofPosts(posts.filter((post) => !post.strategy_model)) : [] },
+    {
+      label: "Modelo sem peça",
+      targets: models.filter((model) => !posts.some((post) => inFocus(post, `model_${model}`))).map((model) => ({ part: `model_${model}` as const, label: model })),
+    },
+  ].filter((item) => item.targets.length > 0)
+}
+
 /** A mudança mexe no que o cliente aprovou (objetivo, público ou a ideia de uma semana)? */
 export function changesKeyParts(before: StrategyFields, after: StrategyFields): boolean {
   const key = (fields: StrategyFields) => JSON.stringify([clean(fields.objective), clean(fields.audience), fields.week_ideas.map(clean)])
@@ -267,6 +365,7 @@ export interface PostLink {
   strategy_stage: StrategyStage
   strategy_week: number
   strategy_reason: string | null
+  strategy_model: string | null
 }
 
 export function parsePostLink(raw: unknown): Parsed<PostLink> {
@@ -278,5 +377,10 @@ export function parsePostLink(raw: unknown): Parsed<PostLink> {
   if (typeof week !== "number" || !Number.isInteger(week) || week < 1 || week > 5) return { ok: false, error: "Escolha a semana." }
   const reason = clean(input.strategy_reason)
   if (reason.length > REASON_MAX) return { ok: false, error: `O motivo tem até ${REASON_MAX.toLocaleString("pt-BR")} letras.` }
-  return { ok: true, value: { strategy_id: input.strategy_id, strategy_stage: stage, strategy_week: week, strategy_reason: reason || null } }
+  const model = cleanName(input.strategy_model)
+  if (model.length > NAME_MAX) return { ok: false, error: `O nome do modelo tem até ${NAME_MAX} letras.` }
+  return {
+    ok: true,
+    value: { strategy_id: input.strategy_id, strategy_stage: stage, strategy_week: week, strategy_reason: reason || null, strategy_model: model || null },
+  }
 }

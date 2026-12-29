@@ -1351,6 +1351,7 @@ export type Database = {
           slides: Json
           stage: Database["public"]["Enums"]["content_stage"]
           strategy_id: string | null
+          strategy_model: string | null
           strategy_reason: string | null
           strategy_stage: Database["public"]["Enums"]["strategy_stage"] | null
           strategy_week: number | null
@@ -1391,6 +1392,7 @@ export type Database = {
           slides?: Json
           stage?: Database["public"]["Enums"]["content_stage"]
           strategy_id?: string | null
+          strategy_model?: string | null
           strategy_reason?: string | null
           strategy_stage?: Database["public"]["Enums"]["strategy_stage"] | null
           strategy_week?: number | null
@@ -1431,6 +1433,7 @@ export type Database = {
           slides?: Json
           stage?: Database["public"]["Enums"]["content_stage"]
           strategy_id?: string | null
+          strategy_model?: string | null
           strategy_reason?: string | null
           strategy_stage?: Database["public"]["Enums"]["strategy_stage"] | null
           strategy_week?: number | null
@@ -1479,48 +1482,60 @@ export type Database = {
       content_strategies: {
         Row: {
           audience: string | null
+          call_goal: string | null
           call_name: string
           client_id: string
           created_at: string
           created_by: string
+          discover_goal: string | null
           discover_name: string
           id: string
           measures: string | null
+          models: string[]
           month: string
           objective: string | null
           status: Database["public"]["Enums"]["strategy_status"]
+          trust_goal: string | null
           trust_name: string
           updated_at: string
           week_ideas: string[]
         }
         Insert: {
           audience?: string | null
+          call_goal?: string | null
           call_name?: string
           client_id: string
           created_at?: string
           created_by?: string
+          discover_goal?: string | null
           discover_name?: string
           id?: string
           measures?: string | null
+          models?: string[]
           month: string
           objective?: string | null
           status?: Database["public"]["Enums"]["strategy_status"]
+          trust_goal?: string | null
           trust_name?: string
           updated_at?: string
           week_ideas?: string[]
         }
         Update: {
           audience?: string | null
+          call_goal?: string | null
           call_name?: string
           client_id?: string
           created_at?: string
           created_by?: string
+          discover_goal?: string | null
           discover_name?: string
           id?: string
           measures?: string | null
+          models?: string[]
           month?: string
           objective?: string | null
           status?: Database["public"]["Enums"]["strategy_status"]
+          trust_goal?: string | null
           trust_name?: string
           updated_at?: string
           week_ideas?: string[]

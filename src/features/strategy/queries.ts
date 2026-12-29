@@ -10,18 +10,19 @@ import { STRATEGY_STAGES, type Strategy, type StrategyPost, type StrategyStatus 
 import { monthRangeOf } from "@/lib/dates"
 import type { Json } from "@/lib/supabase/database.types"
 import { loadError } from "@/lib/supabase/errors"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, type SupabaseServerClient } from "@/lib/supabase/server"
 import type { DateKey } from "@/lib/types"
 
 /*
- * Leitura da estratégia do mês: a equipe pelas tabelas (RLS) e o cliente por
+ * Leitura da estratégia do mês: a equipe (a tela e o conector do Claude, com
+ * `fetch…`) pelas tabelas, com RLS, e o cliente por
  * `portal_strategies`, que nunca devolve rascunho.
  */
 
 const POST_COLUMNS =
-  "id, title, format, publish_on, publish_time, stage, cover_path, slides, strategy_stage, strategy_week, strategy_reason"
+  "id, title, format, publish_on, publish_time, stage, cover_path, slides, strategy_stage, strategy_week, strategy_reason, strategy_model"
 const STRATEGY_COLUMNS =
-  "id, client_id, month, status, objective, audience, measures, week_ideas, discover_name, trust_name, call_name, updated_at"
+  "id, client_id, month, status, objective, audience, measures, week_ideas, discover_name, trust_name, call_name, discover_goal, trust_goal, call_goal, models, updated_at"
 
 type RawPost = Omit<StrategyPost, "slides" | "visible"> & { slides: Json; visible?: boolean }
 type RawStrategy = Omit<Strategy, "posts" | "reviews"> & { posts: RawPost[]; reviews: unknown }
@@ -46,7 +47,10 @@ export interface StrategySummary {
 /** `null` antes da migration (a tela não existe). */
 export async function getMonthStrategies(month: DateKey): Promise<StrategySummary[] | null> {
   await requireUser()
-  const supabase = await createClient()
+  return fetchMonthStrategies(await createClient(), month)
+}
+
+export async function fetchMonthStrategies(supabase: SupabaseServerClient, month: DateKey): Promise<StrategySummary[] | null> {
   const { data, error } = await supabase
     .from("content_strategies")
     .select("client_id, status, posts:content_posts(strategy_stage)")
@@ -72,7 +76,10 @@ export interface ClientStrategy {
 /** A estratégia de um cliente num mês, com os posts que ainda podem entrar nela. */
 export async function getClientStrategy(clientId: string, month: DateKey): Promise<ClientStrategy | null> {
   await requireUser()
-  const supabase = await createClient()
+  return fetchClientStrategy(await createClient(), clientId, month)
+}
+
+export async function fetchClientStrategy(supabase: SupabaseServerClient, clientId: string, month: DateKey): Promise<ClientStrategy | null> {
   const { start, end } = monthRangeOf(month)
   const [strategy, posts] = await Promise.all([
     supabase

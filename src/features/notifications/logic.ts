@@ -121,9 +121,9 @@ export function describeNotification(notification: AppNotification, clientName?:
     case "briefing_submitted":
       return { actor: fromClient, action: "enviou o briefing", subject: null, excerpt: null }
     case "journey_alert":
-      // Jornada do cliente (job diário): a etapa ou "Fim do contrato" (título) e o motivo no trecho.
+      // Onboarding e ongoing (job diário): a tarefa ou "Fim do contrato" (título) e o motivo no trecho.
       return {
-        actor: clientName ? `Jornada (${clientName})` : "Jornada",
+        actor: clientName ?? "Cliente",
         action: "pede atenção em",
         subject: item.title,
         excerpt: item.body,

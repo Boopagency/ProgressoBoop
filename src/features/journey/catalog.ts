@@ -1,8 +1,10 @@
 /*
- * Catálogo da jornada do cliente (issue #115): as fases e as etapas de cada
- * linha de serviço, na ordem, como estão nos Processos da Boop ("SOCIAL 00 —
- * Mapa geral e fluxograma" e SOCIAL 01 a 07). O sistema segue esse processo e
- * não inventa etapas; nada daqui é configurável pela tela.
+ * Catálogo da jornada do cliente: as fases, os passos de cada fase e as
+ * tarefas de cada passo, na ordem, por linha de serviço. É a versão enxuta do
+ * processo da Boop (SOCIAL 00 a 07, nos Processos): uma entrega por passo e só
+ * duas aprovações do cliente, a estratégia e os posts. Moodboard, KV e
+ * impulsionamento só existem quando contratados, então viram tarefa comum.
+ * Nada daqui é configurável pela tela.
  *
  * O banco tem uma cópia mínima (chave, nome, ordem, quem age, prazo, portão e
  * regra automática) em `private.journey_steps`, só para os avisos do job
@@ -16,76 +18,71 @@
 export type JourneyLine = "social" | "traffic"
 /** Entrada, Onboarding, Ongoing, Renovação e Saída. */
 export type JourneyPhase = "entry" | "onboarding" | "ongoing" | "renewal" | "offboarding"
-/** Onboarding compacto (plano Básico, 2 semanas) ou completo (Intermediário e Avançado, 4–5 semanas). */
-export type JourneyMode = "compact" | "full"
-/** Quem precisa agir para a etapa andar. */
+/** Quem precisa agir para a tarefa andar. */
 export type JourneyActor = "boop" | "client"
 
 /**
- * Dados do sistema que marcam uma etapa sozinhos (ver `journey_facts` na
- * migration): negócio ganho, 1ª fatura paga, responsável definido, acesso ao
- * portal, briefing liberado e enviado, reunião de briefing (imersão) feita,
- * Instagram conectado, 1º post publicado e a revisão mensal do mês.
+ * Dados do sistema que marcam uma tarefa sozinhos (ver `journey_facts` nas
+ * migrations): 1ª fatura paga, acesso ao portal, briefing liberado, enviado e
+ * conversado, Instagram conectado, estratégia enviada e aprovada (qualquer
+ * uma, ou a do mês seguinte), 1º post publicado e a revisão do mês anterior.
  */
 export type JourneyFact =
-  | "deal_won"
   | "first_payment"
-  | "owner_defined"
   | "portal_access"
   | "briefing_released"
   | "briefing_submitted"
   | "briefing_meeting"
   | "instagram_connected"
+  | "strategy_sent"
+  | "strategy_approved"
+  | "next_strategy_sent"
+  | "next_strategy_approved"
   | "first_post"
   | "monthly_review"
 
 /**
- * Prazo-alvo da etapa:
- * - `business_days`: dias úteis depois do começo da fase (no onboarding,
- *   um valor para o completo e outro para o compacto);
+ * Prazo-alvo da tarefa:
+ * - `business_days`: dias úteis depois do começo da fase;
  * - `month_day`: dia do mês (ongoing; nos meses curtos, o último dia);
  * - `month_business_day`: o enésimo dia útil do mês (ongoing).
  */
-export type JourneyTarget =
-  | { kind: "business_days"; full: number; compact: number }
-  | { kind: "month_day"; day: number }
-  | { kind: "month_business_day"; day: number }
+export type JourneyTarget = { kind: "business_days" | "month_day" | "month_business_day"; day: number }
+
+/** Onde a tarefa é feita (o botão "Abrir"; o endereço sai de `placeHref`, em logic.ts). */
+export type JourneyPlace = "briefing" | "strategy" | "content" | "portal" | "documents" | "finance" | "instagram" | "review"
 
 export interface JourneyStepDef {
   /** Nome estável (vai para o banco nas marcações). Único dentro da linha. */
   key: string
+  /** O que fazer, no imperativo. */
   name: string
-  /** Descrição curta: o que é a etapa, do processo. */
+  /** Como fazer, numa linha. */
   description: string
   actor: JourneyActor
   target: JourneyTarget
-  /** Portão: o que precisa acontecer para a fase andar. Não aceita "não se aplica". */
-  gate?: string
-  /** Dado que marca a etapa sozinho. A equipe ainda pode marcar à mão. */
+  /** Portão: sem isto a fase não anda. Não dá para pular. */
+  gate?: boolean
+  /** Dado que marca a tarefa sozinho. A equipe ainda pode marcar à mão. */
   auto?: JourneyFact
-  /** Sprint do onboarding (ex.: "Sprint 1 · Entender"). */
-  group?: string
+  place?: JourneyPlace
   /** Só no último mês de cada trimestre (março, junho, setembro e dezembro). */
   quarterly?: boolean
-  /** Aba da ficha do cliente onde a etapa é feita (o briefing). */
-  section?: "briefing"
+}
+
+/** Um passo da fase: o nome, a entrega e as tarefas. */
+export interface JourneyGroupDef {
+  name: string
+  /** O que fica pronto no fim do passo. */
+  outcome: string
+  steps: JourneyStepDef[]
 }
 
 export interface JourneyPhaseDef {
   phase: JourneyPhase
-  name: string
-  description: string
-  /** Processo de origem, nos Processos do app. */
-  source: string
+  groups: JourneyGroupDef[]
+  /** As tarefas de todos os passos, na ordem. */
   steps: JourneyStepDef[]
-}
-
-export interface JourneyLineDef {
-  line: JourneyLine
-  name: string
-  /** O onboarding tem os modos compacto e completo. */
-  modes: boolean
-  phases: JourneyPhaseDef[]
 }
 
 export const JOURNEY_LINES: readonly JourneyLine[] = ["social", "traffic"]
@@ -96,11 +93,6 @@ export const JOURNEY_LINE_LABEL: Record<JourneyLine, string> = {
   traffic: "Tráfego pago",
 }
 
-export const JOURNEY_LINE_SHORT: Record<JourneyLine, string> = {
-  social: "Social",
-  traffic: "Tráfego",
-}
-
 export const JOURNEY_PHASE_LABEL: Record<JourneyPhase, string> = {
   entry: "Entrada",
   onboarding: "Onboarding",
@@ -109,555 +101,492 @@ export const JOURNEY_PHASE_LABEL: Record<JourneyPhase, string> = {
   offboarding: "Saída",
 }
 
-export const JOURNEY_MODE_LABEL: Record<JourneyMode, string> = {
-  compact: "Compacto",
-  full: "Completo",
-}
-
-export const JOURNEY_MODE_HINT: Record<JourneyMode, string> = {
-  compact: "Plano Básico (12 posts): onboarding em 2 semanas.",
-  full: "Intermediário (16) ou Avançado (20): onboarding em 4–5 semanas.",
-}
-
-export const JOURNEY_ACTOR_LABEL: Record<JourneyActor, string> = {
-  boop: "Boop",
-  client: "Cliente",
-}
-
-const days = (full: number, compact: number = full): JourneyTarget => ({ kind: "business_days", full, compact })
+const days = (day: number): JourneyTarget => ({ kind: "business_days", day })
 const monthDay = (day: number): JourneyTarget => ({ kind: "month_day", day })
-const monthBusinessDay = (day: number): JourneyTarget => ({ kind: "month_business_day", day })
+
+const phase = (name: JourneyPhase, groups: JourneyGroupDef[]): JourneyPhaseDef => ({
+  phase: name,
+  groups,
+  steps: groups.flatMap((group) => group.steps),
+})
 
 /* ------------------------------------------------------------------ */
-/* Fases comuns                                                         */
+/* Fases comuns às duas linhas                                          */
 /* ------------------------------------------------------------------ */
 
-/** Fase 1 · Entrada (dias 0–3), SOCIAL 01. Começa com o portão do comercial. */
-function entryPhase(line: JourneyLine): JourneyPhaseDef {
-  const steps: JourneyStepDef[] = [
-    {
-      key: "deal_won",
-      name: "Negócio ganho",
-      description: "O comercial fechou: o negócio está como ganho no Comercial.",
-      actor: "boop",
-      target: days(0),
-      auto: "deal_won",
-    },
-    {
-      key: "contract_signed",
-      name: "Contrato assinado",
-      description: "Contrato assinado pelo cliente.",
-      actor: "client",
-      target: days(2),
-      gate: "Contrato assinado e 1ª fatura paga: passa para a operação.",
-    },
-    {
-      key: "first_payment",
-      name: "1ª fatura paga",
-      description: "A primeira cobrança do contrato recebida no Financeiro.",
-      actor: "client",
-      target: days(3),
-      gate: "Contrato assinado e 1ª fatura paga: passa para a operação.",
-      auto: "first_payment",
-    },
-    {
-      key: "owner_defined",
-      name: "Gerente de projeto definido",
-      description: "Cliente e gerente de projeto definidos (o responsável na ficha).",
-      actor: "boop",
-      target: days(1),
-      auto: "owner_defined",
-    },
-    {
-      key: "portal_access",
-      name: "Boas-vindas e acesso ao portal",
-      description: "Mensagem de boas-vindas e o acesso do cliente ao portal criado.",
-      actor: "boop",
-      target: days(1),
-      auto: "portal_access",
-    },
-    {
-      key: "access_materials",
-      name: "Acessos e materiais",
-      description: "Acessos e materiais do cliente recebidos. Sem eles em 3 dias úteis, o prazo do onboarding anda junto com o atraso.",
-      actor: "client",
-      target: days(3),
-    },
-  ]
-  if (line === "social") {
-    steps.push({
-      key: "instagram_connected",
-      name: "Instagram conectado",
-      description: "A conta do Instagram do cliente conectada ao Boop Admin (publicação e métricas).",
-      actor: "client",
-      target: days(3),
-      auto: "instagram_connected",
-    })
-  }
-  steps.push({
-    key: "kickoff",
-    name: "Kickoff de capacitação",
-    description: "Reunião de 30 minutos para o cliente saber como a Boop trabalha e como usar o portal.",
-    actor: "boop",
-    target: days(3),
-  })
-  return {
-    phase: "entry",
+const ENTRY = phase("entry", [
+  {
     name: "Entrada",
-    description: "Dias 0 a 3: contrato, boas-vindas, acessos e kickoff.",
-    source: "SOCIAL 01",
-    steps,
-  }
+    outcome: "Contrato assinado, 1ª fatura paga e portal liberado",
+    steps: [
+      {
+        key: "contract_signed",
+        name: "Assinar o contrato",
+        description: "Mande para assinatura e guarde o arquivo nos documentos do cliente.",
+        actor: "client",
+        target: days(2),
+        gate: true,
+        place: "documents",
+      },
+      {
+        key: "first_payment",
+        name: "Pagar a 1ª fatura",
+        description: "Quando ela é marcada como paga no Financeiro, esta tarefa se marca sozinha.",
+        actor: "client",
+        target: days(3),
+        gate: true,
+        auto: "first_payment",
+        place: "finance",
+      },
+      {
+        key: "portal_access",
+        name: "Liberar o portal e dar boas-vindas",
+        description: "Crie o acesso do cliente e mande a mensagem de boas-vindas no canal dele.",
+        actor: "boop",
+        target: days(3),
+        auto: "portal_access",
+        place: "portal",
+      },
+    ],
+  },
+])
+
+/** Acessos e materiais: não trava o resto do onboarding, mas tem aviso próprio no job. */
+const MATERIALS: JourneyStepDef = {
+  key: "access_materials",
+  name: "Mandar acessos e materiais",
+  description: "Logo, fotos e os acessos das contas. Peça tudo numa mensagem só.",
+  actor: "client",
+  target: days(3),
 }
 
-/** Fase 4 · Renovação: 30 dias antes do fim do contrato. */
-const RENEWAL: JourneyPhaseDef = {
-  phase: "renewal",
-  name: "Renovação",
-  description: "30 dias antes do fim do contrato: relatório do período e proposta de renovação ou upgrade.",
-  source: "SOCIAL 00",
-  steps: [
-    {
-      key: "renewal_report",
-      name: "Relatório do período",
-      description: "Relatório de tudo o que foi feito e dos resultados do contrato.",
-      actor: "boop",
-      target: days(5),
-    },
-    {
-      key: "renewal_proposal",
-      name: "Proposta de renovação",
-      description: "Proposta de renovação ou de upgrade apresentada ao cliente.",
-      actor: "boop",
-      target: days(10),
-    },
-    {
-      key: "renewal_decision",
-      name: "Decisão do cliente",
-      description: "O cliente renova (volta para o ongoing) ou não renova (vai para a saída).",
-      actor: "client",
-      target: days(20),
-      gate: "O cliente decide: renova ou não renova.",
-    },
-  ],
-}
+/** 30 dias antes do fim do contrato. */
+const RENEWAL = phase("renewal", [
+  {
+    name: "Renovação",
+    outcome: "O cliente renova ou encerra",
+    steps: [
+      {
+        key: "renewal_report",
+        name: "Montar o relatório do período",
+        description: "O que foi feito e o que deu resultado desde o começo do contrato.",
+        actor: "boop",
+        target: days(5),
+      },
+      {
+        key: "renewal_proposal",
+        name: "Apresentar a proposta",
+        description: "Renovação ou mudança de plano.",
+        actor: "boop",
+        target: days(10),
+      },
+      {
+        key: "renewal_decision",
+        name: "Decidir se renova",
+        description: "Registre a resposta em Renovou ou Não vai renovar.",
+        actor: "client",
+        target: days(20),
+        gate: true,
+      },
+    ],
+  },
+])
 
-/** Fase 4 · Saída (offboarding), se o cliente não renova. */
-const OFFBOARDING: JourneyPhaseDef = {
-  phase: "offboarding",
-  name: "Saída",
-  description: "O cliente não renovou: relatório final, materiais entregues e acessos revogados.",
-  source: "SOCIAL 00",
-  steps: [
-    {
-      key: "final_report",
-      name: "Relatório final",
-      description: "Relatório final do trabalho entregue ao cliente.",
-      actor: "boop",
-      target: days(5),
-    },
-    {
-      key: "materials_delivered",
-      name: "Materiais entregues",
-      description: "Artes, arquivos e documentos do cliente entregues.",
-      actor: "boop",
-      target: days(5),
-    },
-    {
-      key: "access_revoked",
-      name: "Acessos revogados",
-      description: "A Boop sai das contas do cliente e o acesso ao portal é encerrado.",
-      actor: "boop",
-      target: days(10),
-      gate: "Acessos revogados: a jornada termina.",
-    },
-  ],
-}
+const OFFBOARDING = phase("offboarding", [
+  {
+    name: "Saída",
+    outcome: "Tudo entregue e acessos encerrados",
+    steps: [
+      {
+        key: "final_report",
+        name: "Entregar o relatório final",
+        description: "O resumo do trabalho e dos números.",
+        actor: "boop",
+        target: days(5),
+      },
+      {
+        key: "materials_delivered",
+        name: "Entregar os materiais",
+        description: "Artes, arquivos e documentos do cliente.",
+        actor: "boop",
+        target: days(5),
+      },
+      {
+        key: "access_revoked",
+        name: "Encerrar os acessos",
+        description: "Saia das contas do cliente e encerre o acesso dele ao portal.",
+        actor: "boop",
+        target: days(10),
+        gate: true,
+        place: "portal",
+      },
+    ],
+  },
+])
 
 /* ------------------------------------------------------------------ */
 /* Social media                                                        */
 /* ------------------------------------------------------------------ */
 
-const S1 = "Sprint 1 · Entender"
-const S2 = "Sprint 2 · Planejar"
-const S3 = "Sprint 3 · Preparar"
-const S4 = "Sprint 4 · Produzir e ativar"
+const SOCIAL_ONBOARDING = phase("onboarding", [
+  {
+    name: "Briefing",
+    outcome: "O cliente contado por ele mesmo, em áudio",
+    steps: [
+      {
+        key: "briefing_released",
+        name: "Liberar o briefing",
+        description: "O cliente recebe o aviso no portal e responde por áudio ou texto.",
+        actor: "boop",
+        target: days(1),
+        auto: "briefing_released",
+        place: "briefing",
+      },
+      {
+        key: "briefing_submitted",
+        name: "Responder o briefing",
+        description: "Quando o cliente envia, esta tarefa se marca sozinha.",
+        actor: "client",
+        target: days(3),
+        auto: "briefing_submitted",
+        place: "briefing",
+      },
+      MATERIALS,
+      {
+        key: "instagram_connected",
+        name: "Conectar o Instagram",
+        description: "Sem isso, o Boop Admin não publica nem mostra os números.",
+        actor: "client",
+        target: days(3),
+        auto: "instagram_connected",
+        place: "instagram",
+      },
+      {
+        key: "briefing_meeting",
+        name: "Conversar 1 hora com o cliente",
+        description: "Só as dúvidas que sobraram do briefing. Registre a conversa nele.",
+        actor: "boop",
+        target: days(4),
+        auto: "briefing_meeting",
+        place: "briefing",
+      },
+    ],
+  },
+  {
+    name: "Persona e voz",
+    outcome: "Com quem a marca fala, como ela fala e a skill no Claude",
+    steps: [
+      {
+        key: "analysis",
+        name: "Fazer o estudo 360",
+        description: "Mercado, concorrentes, presença e números do cliente, numa página, com o Claude.",
+        actor: "boop",
+        target: days(5),
+      },
+      {
+        key: "persona",
+        name: "Definir a persona",
+        description: "Quem compra, o que essa pessoa quer e o que trava a decisão.",
+        actor: "boop",
+        target: days(6),
+        place: "documents",
+      },
+      {
+        key: "voice_skill",
+        name: "Definir a voz e criar a skill no Claude",
+        description: "Palavras que usa, palavras que evita e exemplos. A skill escreve com isso.",
+        actor: "boop",
+        target: days(6),
+      },
+      {
+        key: "quick_wins",
+        name: "Arrumar bio, link e destaques",
+        description: "O perfil pronto para receber quem chegar pelos posts.",
+        actor: "boop",
+        target: days(6),
+      },
+    ],
+  },
+  {
+    name: "Estratégia",
+    outcome: "O primeiro mês aprovado pelo cliente",
+    steps: [
+      {
+        key: "content_strategy",
+        name: "Montar a estratégia do 1º mês",
+        description: "Objetivo, etapas, formatos e a ideia de cada semana. Ao enviar, marca sozinha.",
+        actor: "boop",
+        target: days(7),
+        auto: "strategy_sent",
+        place: "strategy",
+      },
+      {
+        key: "strategy_approved",
+        name: "Aprovar a estratégia",
+        description: "O cliente aprova pelo portal e esta tarefa se marca sozinha.",
+        actor: "client",
+        target: days(9),
+        gate: true,
+        auto: "strategy_approved",
+        place: "strategy",
+      },
+    ],
+  },
+  {
+    name: "Primeiro mês",
+    outcome: "Posts programados e o primeiro no ar",
+    steps: [
+      {
+        key: "production",
+        name: "Produzir os posts",
+        description: "Texto, arte e vídeo do 1º mês, com os 3 posts fixados.",
+        actor: "boop",
+        target: days(12),
+        place: "content",
+      },
+      {
+        key: "pieces_approved",
+        name: "Aprovar os posts",
+        description: "O cliente aprova ou pede ajuste em cada post, pelo portal.",
+        actor: "client",
+        target: days(14),
+        place: "content",
+      },
+      {
+        key: "first_post",
+        name: "Programar tudo e publicar o primeiro",
+        description: "O 1º post no ar encerra o onboarding.",
+        actor: "boop",
+        target: days(15),
+        gate: true,
+        auto: "first_post",
+        place: "content",
+      },
+    ],
+  },
+])
 
-/**
- * Fase 2 · Onboarding em sprints (SOCIAL 02 e 03). Completo: uma sprint por
- * semana e a 4ª nas semanas 4–5. Compacto: sprints 1+2 na semana 1 e 3+4 na
- * semana 2. Prazos em dias úteis desde o começo do onboarding.
- */
-const SOCIAL_ONBOARDING: JourneyPhaseDef = {
-  phase: "onboarding",
-  name: "Onboarding",
-  description: "Quatro sprints até a 1ª publicação, que fecha o onboarding.",
-  source: "SOCIAL 02 e 03",
-  steps: [
-    {
-      key: "briefing_released",
-      name: "Briefing liberado",
-      description: "O briefing de onboarding liberado para o cliente no portal.",
-      actor: "boop",
-      target: days(1, 1),
-      auto: "briefing_released",
-      group: S1,
-      section: "briefing",
-    },
-    {
-      key: "briefing_submitted",
-      name: "Briefing respondido",
-      description: "O cliente respondeu e enviou o briefing.",
-      actor: "client",
-      target: days(3, 2),
-      auto: "briefing_submitted",
-      group: S1,
-      section: "briefing",
-    },
-    {
-      key: "briefing_meeting",
-      name: "Reunião de briefing",
-      description: "A reunião de briefing (imersão) feita e registrada.",
-      actor: "boop",
-      target: days(4, 3),
-      auto: "briefing_meeting",
-      group: S1,
-      section: "briefing",
-    },
-    {
-      key: "analysis",
-      name: "Análise em 7 blocos",
-      description: "Análise do perfil, do mercado e dos concorrentes, nos 7 blocos.",
-      actor: "boop",
-      target: days(5, 4),
-      group: S1,
-    },
-    {
-      key: "quick_wins",
-      name: "Quick wins",
-      description: "Ajustes rápidos que já melhoram o perfil.",
-      actor: "boop",
-      target: days(5, 4),
-      group: S1,
-    },
-    {
-      key: "analysis_validated",
-      name: "Cliente valida a análise",
-      description: "O cliente valida a análise.",
-      actor: "client",
-      target: days(5, 5),
-      gate: "O cliente valida a análise.",
-      group: S1,
-    },
-    {
-      key: "content_strategy",
-      name: "Estratégia de conteúdo",
-      description: "A estratégia de conteúdo, nas 8 partes.",
-      actor: "boop",
-      target: days(8, 5),
-      group: S2,
-    },
-    {
-      key: "moodboard",
-      name: "Moodboard",
-      description: "Moodboard da linha visual.",
-      actor: "boop",
-      target: days(9, 5),
-      group: S2,
-    },
-    {
-      key: "strategy_approved",
-      name: "Estratégia aprovada",
-      description: "Aprovação real da estratégia pelo cliente.",
-      actor: "client",
-      target: days(10, 5),
-      gate: "Aprovação real da estratégia.",
-      group: S2,
-    },
-    {
-      key: "digital_kv",
-      name: "KV digital",
-      description: "O key visual digital da marca.",
-      actor: "boop",
-      target: days(12, 6),
-      group: S3,
-    },
-    {
-      key: "door_piece",
-      name: "Peça-porta",
-      description: "A peça de abertura da nova fase do perfil.",
-      actor: "boop",
-      target: days(13, 7),
-      group: S3,
-    },
-    {
-      key: "first_month_themes",
-      name: "Temas do 1º mês",
-      description: "Os temas dos posts do primeiro mês.",
-      actor: "boop",
-      target: days(12, 6),
-      group: S3,
-    },
-    {
-      key: "boost_plan",
-      name: "Plano de impulsionamento",
-      description: "O que vai ser impulsionado e com quanto.",
-      actor: "boop",
-      target: days(13, 7),
-      group: S3,
-    },
-    {
-      key: "themes_approved",
-      name: "Temas aprovados",
-      description: "O cliente aprova os temas em até 3 dias úteis.",
-      actor: "client",
-      target: days(15, 8),
-      gate: "Temas aprovados em 3 dias úteis.",
-      group: S3,
-    },
-    {
-      key: "production",
-      name: "Produção",
-      description: "Produção das peças do primeiro mês.",
-      actor: "boop",
-      target: days(20, 9),
-      group: S4,
-    },
-    {
-      key: "pieces_approved",
-      name: "Aprovação das peças",
-      description: "O cliente aprova as peças.",
-      actor: "client",
-      target: days(22, 10),
-      group: S4,
-    },
-    {
-      key: "scheduling",
-      name: "Agendamento",
-      description: "As peças aprovadas agendadas.",
-      actor: "boop",
-      target: days(23, 10),
-      group: S4,
-    },
-    {
-      key: "first_post",
-      name: "1ª publicação",
-      description: "O primeiro post publicado: fim do onboarding.",
-      actor: "boop",
-      target: days(25, 10),
-      gate: "1ª publicação = fim do onboarding.",
-      auto: "first_post",
-      group: S4,
-    },
-    {
-      key: "checkin_30",
-      name: "Check-in de 30 dias marcado",
-      description: "A reunião de check-in dos 30 dias marcada na agenda.",
-      actor: "boop",
-      target: days(25, 10),
-      group: S4,
-    },
-  ],
-}
-
-/**
- * Fase 3 · Ongoing social, todo mês (SOCIAL 04). Cada mês é uma rodada: as
- * etapas valem para o mês corrente e o prazo é o dia do mês.
- */
-const SOCIAL_ONGOING: JourneyPhaseDef = {
-  phase: "ongoing",
-  name: "Ongoing",
-  description: "Todo mês: números, temas, produção, aprovação e o mês seguinte 100% agendado até o dia 18.",
-  source: "SOCIAL 04",
-  steps: [
-    {
-      key: "month_numbers",
-      name: "Números do mês e escuta",
-      description: "Números do mês anterior e a escuta do cliente (dias 1 a 3).",
-      actor: "boop",
-      target: monthDay(3),
-    },
-    {
-      key: "next_themes",
-      name: "Temas do mês seguinte",
-      description: "Os temas do mês seguinte enviados ao cliente (até o dia 4).",
-      actor: "boop",
-      target: monthDay(4),
-    },
-    {
-      key: "themes_approval",
-      name: "Cliente aprova os temas",
-      description: "O cliente aprova os temas em até 3 dias úteis.",
-      actor: "client",
-      target: monthDay(7),
-    },
-    {
-      key: "month_production",
-      name: "Produção",
-      description: "Produção das peças do mês seguinte (dias 7 a 11).",
-      actor: "boop",
-      target: monthDay(11),
-    },
-    {
-      key: "pieces_ready",
-      name: "Peças prontas",
-      description: "As peças prontas e enviadas para aprovação (até o dia 12).",
-      actor: "boop",
-      target: monthDay(12),
-    },
-    {
-      key: "monthly_report",
-      name: "Relatório e revisão mensal",
-      description: "Relatório do mês anterior e a revisão mensal, até 10 dias úteis depois do mês.",
-      actor: "boop",
-      target: monthBusinessDay(10),
-      auto: "monthly_review",
-    },
-    {
-      key: "pieces_approval",
-      name: "Cliente aprova as peças",
-      description: "O cliente aprova as peças em 2 a 3 dias úteis.",
-      actor: "client",
-      target: monthDay(15),
-    },
-    {
-      key: "all_scheduled",
-      name: "Mês seguinte 100% agendado",
-      description: "Todo o mês seguinte agendado até o dia 18.",
-      actor: "boop",
-      target: monthDay(18),
-      gate: "Até o dia 18: mês seguinte 100% agendado.",
-    },
-    {
-      key: "quarterly_meeting",
-      name: "Reunião estratégica trimestral",
-      description: "Reunião estratégica do trimestre com o cliente.",
-      actor: "boop",
-      target: monthDay(28),
-      quarterly: true,
-    },
-  ],
-}
+/** Todo mês: fecha o anterior e deixa o seguinte agendado até o dia 18. */
+const SOCIAL_ONGOING = phase("ongoing", [
+  {
+    name: "Fechar o mês",
+    outcome: "O que funcionou no mês anterior, numa página",
+    steps: [
+      {
+        key: "monthly_report",
+        name: "Fechar o mês anterior",
+        description: "Números, o que funcionou e o que muda. Concluir a revisão do mês marca sozinho.",
+        actor: "boop",
+        target: monthDay(3),
+        auto: "monthly_review",
+        place: "review",
+      },
+    ],
+  },
+  {
+    name: "Estratégia",
+    outcome: "O mês seguinte aprovado pelo cliente",
+    steps: [
+      {
+        key: "next_themes",
+        name: "Montar a estratégia do mês seguinte",
+        description: "Objetivo, etapas, formatos e semanas, com base no que o fechamento mostrou.",
+        actor: "boop",
+        target: monthDay(4),
+        auto: "next_strategy_sent",
+        place: "strategy",
+      },
+      {
+        key: "themes_approval",
+        name: "Aprovar a estratégia",
+        description: "O cliente aprova pelo portal e esta tarefa se marca sozinha.",
+        actor: "client",
+        target: monthDay(7),
+        auto: "next_strategy_approved",
+        place: "strategy",
+      },
+    ],
+  },
+  {
+    name: "Produção",
+    outcome: "Todos os posts aprovados",
+    steps: [
+      {
+        key: "month_production",
+        name: "Produzir os posts",
+        description: "Todos os posts do mês seguinte, enviados para aprovação.",
+        actor: "boop",
+        target: monthDay(12),
+        place: "content",
+      },
+      {
+        key: "pieces_approval",
+        name: "Aprovar os posts",
+        description: "O cliente aprova ou pede ajuste em cada post, pelo portal.",
+        actor: "client",
+        target: monthDay(15),
+        place: "content",
+      },
+    ],
+  },
+  {
+    name: "Programar",
+    outcome: "O mês seguinte inteiro agendado",
+    steps: [
+      {
+        key: "all_scheduled",
+        name: "Programar o mês seguinte",
+        description: "Todos os posts aprovados com dia e hora.",
+        actor: "boop",
+        target: monthDay(18),
+        gate: true,
+        place: "content",
+      },
+    ],
+  },
+  {
+    name: "Rever persona e voz",
+    outcome: "A persona, a voz e a skill em dia com o trimestre",
+    steps: [
+      {
+        key: "quarterly_meeting",
+        name: "Rever persona e voz com o cliente",
+        description: "Uma conversa por trimestre: o que mudou no negócio e no público.",
+        actor: "boop",
+        target: monthDay(28),
+        quarterly: true,
+      },
+    ],
+  },
+])
 
 /* ------------------------------------------------------------------ */
-/* Tráfego pago (SOCIAL 06)                                            */
+/* Tráfego pago                                                        */
 /* ------------------------------------------------------------------ */
 
-const TRAFFIC_ONBOARDING: JourneyPhaseDef = {
-  phase: "onboarding",
-  name: "Onboarding",
-  description: "Acessos, rastreamento, estratégia e criativos até a subida das campanhas e o aprendizado.",
-  source: "SOCIAL 06",
-  steps: [
-    {
-      key: "ads_access",
-      name: "Acessos Meta e Google",
-      description: "Acessos às contas de anúncio do Meta e do Google.",
-      actor: "client",
-      target: days(2),
-    },
-    {
-      key: "tracking_checked",
-      name: "Pixel, eventos e UTM",
-      description: "Pixel, eventos e UTMs conferidos.",
-      actor: "boop",
-      target: days(4),
-    },
-    {
-      key: "ads_strategy",
-      name: "Estratégia",
-      description: "Objetivo, verba, projeção, público e quem atende o lead.",
-      actor: "boop",
-      target: days(6),
-    },
-    {
-      key: "creatives_approved",
-      name: "Criativos aprovados",
-      description: "O cliente aprova os criativos.",
-      actor: "client",
-      target: days(8),
-      gate: "Criativos aprovados pelo cliente.",
-    },
-    {
-      key: "prelaunch_checklist",
-      name: "Checklist pré-subida",
-      description: "O checklist antes de subir as campanhas.",
-      actor: "boop",
-      target: days(9),
-    },
-    {
-      key: "launch",
-      name: "Subida das campanhas",
-      description: "As campanhas no ar.",
-      actor: "boop",
-      target: days(10),
-      gate: "Campanhas no ar.",
-    },
-    {
-      key: "learning",
-      name: "Aprendizado (2–4 semanas)",
-      description: "As campanhas em aprendizado, de 2 a 4 semanas, antes das otimizações do ongoing.",
-      actor: "boop",
-      target: days(30),
-    },
-  ],
-}
-
-const TRAFFIC_ONGOING: JourneyPhaseDef = {
-  phase: "ongoing",
-  name: "Ongoing",
-  description: "Otimização semanal, relatório mensal e a verba do mês seguinte aprovada até o dia 25.",
-  source: "SOCIAL 06",
-  steps: [
-    {
-      key: "monthly_report",
-      name: "Relatório mensal",
-      description: "Relatório do mês anterior: custo por lead e por lead qualificado.",
-      actor: "boop",
-      target: monthBusinessDay(10),
-    },
-    {
-      key: "next_budget",
-      name: "Verba do mês seguinte aprovada",
-      description: "O cliente aprova a verba do mês seguinte até o dia 25.",
-      actor: "client",
-      target: monthDay(25),
-      gate: "Verba do mês seguinte aprovada até o dia 25.",
-    },
-    {
-      key: "weekly_optimization",
-      name: "Otimizações semanais",
-      description: "As otimizações de toda semana do mês feitas.",
-      actor: "boop",
-      target: monthDay(28),
-    },
-  ],
-}
-
-export const JOURNEY_CATALOG: Record<JourneyLine, JourneyLineDef> = {
-  social: {
-    line: "social",
-    name: JOURNEY_LINE_LABEL.social,
-    modes: true,
-    phases: [entryPhase("social"), SOCIAL_ONBOARDING, SOCIAL_ONGOING, RENEWAL, OFFBOARDING],
+const TRAFFIC_ONBOARDING = phase("onboarding", [
+  {
+    name: "Preparar",
+    outcome: "Contas, rastreamento e estratégia prontos",
+    steps: [
+      {
+        key: "ads_access",
+        name: "Dar acesso ao Meta e ao Google",
+        description: "As contas de anúncio, com a Boop como parceira.",
+        actor: "client",
+        target: days(2),
+      },
+      MATERIALS,
+      {
+        key: "tracking_checked",
+        name: "Conferir pixel, eventos e UTM",
+        description: "Cada lead precisa chegar com a origem certa.",
+        actor: "boop",
+        target: days(4),
+      },
+      {
+        key: "ads_strategy",
+        name: "Montar a estratégia",
+        description: "Objetivo, verba, projeção, público e quem atende o lead.",
+        actor: "boop",
+        target: days(6),
+      },
+    ],
   },
-  traffic: {
-    line: "traffic",
-    name: JOURNEY_LINE_LABEL.traffic,
-    modes: false,
-    phases: [entryPhase("traffic"), TRAFFIC_ONBOARDING, TRAFFIC_ONGOING, RENEWAL, OFFBOARDING],
+  {
+    name: "Criativos",
+    outcome: "Anúncios aprovados e conferidos",
+    steps: [
+      {
+        key: "creatives_approved",
+        name: "Aprovar os criativos",
+        description: "O cliente aprova os anúncios antes de subir.",
+        actor: "client",
+        target: days(8),
+        gate: true,
+      },
+      {
+        key: "prelaunch_checklist",
+        name: "Fazer o checklist pré-subida",
+        description: "Links, textos, verba e datas.",
+        actor: "boop",
+        target: days(9),
+      },
+    ],
   },
+  {
+    name: "No ar",
+    outcome: "Campanhas rodando e com aprendizado",
+    steps: [
+      { key: "launch", name: "Subir as campanhas", description: "As campanhas no ar.", actor: "boop", target: days(10), gate: true },
+      {
+        key: "learning",
+        name: "Acompanhar o aprendizado",
+        description: "De 2 a 4 semanas antes de otimizar.",
+        actor: "boop",
+        target: days(30),
+      },
+    ],
+  },
+])
+
+const TRAFFIC_ONGOING = phase("ongoing", [
+  {
+    name: "Fechar o mês",
+    outcome: "O custo por lead do mês anterior",
+    steps: [
+      {
+        key: "monthly_report",
+        name: "Enviar o relatório do mês",
+        description: "Custo por lead e por lead qualificado.",
+        actor: "boop",
+        target: { kind: "month_business_day", day: 10 },
+      },
+    ],
+  },
+  {
+    name: "Verba",
+    outcome: "A verba do mês seguinte aprovada",
+    steps: [
+      {
+        key: "next_budget",
+        name: "Aprovar a verba do mês seguinte",
+        description: "O cliente confirma o valor até o dia 25.",
+        actor: "client",
+        target: monthDay(25),
+        gate: true,
+      },
+    ],
+  },
+  {
+    name: "Otimizar",
+    outcome: "Uma otimização por semana",
+    steps: [
+      {
+        key: "weekly_optimization",
+        name: "Otimizar toda semana",
+        description: "Marque quando as semanas do mês estiverem feitas.",
+        actor: "boop",
+        target: monthDay(28),
+      },
+    ],
+  },
+])
+
+export const JOURNEY_CATALOG: Record<JourneyLine, JourneyPhaseDef[]> = {
+  social: [ENTRY, SOCIAL_ONBOARDING, SOCIAL_ONGOING, RENEWAL, OFFBOARDING],
+  traffic: [ENTRY, TRAFFIC_ONBOARDING, TRAFFIC_ONGOING, RENEWAL, OFFBOARDING],
 }
 
-export function phaseDef(line: JourneyLine, phase: JourneyPhase): JourneyPhaseDef {
-  const def = JOURNEY_CATALOG[line].phases.find((candidate) => candidate.phase === phase)
-  if (!def) throw new Error(`Fase ${phase} sem catálogo na linha ${line}`)
+export function phaseDef(line: JourneyLine, name: JourneyPhase): JourneyPhaseDef {
+  const def = JOURNEY_CATALOG[line].find((candidate) => candidate.phase === name)
+  if (!def) throw new Error(`Fase ${name} sem catálogo na linha ${line}`)
   return def
 }
 
-/** A etapa de uma linha pela chave (com a fase dela). */
+/** A tarefa de uma linha pela chave (com a fase dela). */
 export function findStep(line: JourneyLine, key: string): { phase: JourneyPhase; step: JourneyStepDef } | null {
-  for (const def of JOURNEY_CATALOG[line].phases) {
+  for (const def of JOURNEY_CATALOG[line]) {
     const step = def.steps.find((candidate) => candidate.key === key)
     if (step) return { phase: def.phase, step }
   }
@@ -670,10 +599,6 @@ export function isJourneyLine(value: unknown): value is JourneyLine {
 
 export function isJourneyPhase(value: unknown): value is JourneyPhase {
   return typeof value === "string" && (JOURNEY_PHASES as readonly string[]).includes(value)
-}
-
-export function isJourneyMode(value: unknown): value is JourneyMode {
-  return value === "compact" || value === "full"
 }
 
 /**

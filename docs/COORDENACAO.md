@@ -187,9 +187,18 @@ Todas as migrations do repositório estão aplicadas no Supabase (a última é
   sino. Migration 20261109103943_journey; job `journey-alerts` às 8h13.
   Ganhar negócio inicia a jornada na Entrada.
 
+## Concluído em 29/12/2026
+
+- **Onboarding e Ongoing no lugar da Jornada:** 17 tarefas em 5 passos até o 1º
+  post (eram 27) e 6 por mês (eram 9), cada tela com filtro por cliente. Sem
+  mapa, quadro nem modo compacto. Migration `journey_short`, a aplicar depois do
+  merge: até lá, marcar "Definir a persona" e "Definir a voz" dá erro e a
+  estratégia não se marca sozinha.
+- **Estratégia:** formato que costuma render mais em cada etapa.
+
 ## Em andamento (09/11/2026)
 
-- Jornada, PR 2: portal "Onde estamos" (lê `portal_journey`). Depois vem o
+- Onboarding, PR 2: portal "Onde estamos" (lê `portal_journey`). Depois vem o
   PR 3 (calendário do ongoing) e o item 4 (modelos de site e tráfego).
 
 ## Revisão de segurança (13/10/2026)
@@ -234,8 +243,9 @@ pedir à pessoa uma sessão com os conectores.
 
 - Briefing: subir os logos da Velmont e da Bárbara pela ficha e liberar o briefing;
   trocar a senha (ou apagar o acesso) do cliente Teste.
-- Jornada: iniciar a jornada dos clientes que já rodam (botão "Iniciar
-  jornada", em geral no Ongoing).
+- Ongoing: pôr os clientes que já rodam (Onboarding → "Começar com um cliente" →
+  "Já posta com a gente").
+- Conectar o Instagram dos clientes: sem isso não há número próprio por formato.
 
 - **Instagram:**
   - criar o app na Meta (Instagram → API com login do Instagram) e pôr

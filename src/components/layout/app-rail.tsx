@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils"
 
 /** Botão quadrado do trilho; o ativo é a pílula azul elétrica que brilha. */
 const RAIL_BUTTON =
-  "relative flex size-11 shrink-0 items-center justify-center rounded-2xl text-sidebar-foreground outline-none transition-[background-color,color,box-shadow] duration-150 hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground data-[active=true]:shadow-glow data-[state=open]:bg-sidebar-accent [&>svg]:size-[19px]"
+  "relative flex size-11 shrink-0 items-center [@media(max-height:820px)]:size-9 justify-center rounded-2xl text-sidebar-foreground outline-none transition-[background-color,color,box-shadow] duration-150 hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground data-[active=true]:shadow-glow data-[state=open]:bg-sidebar-accent [&>svg]:size-[19px]"
 
 const COUNT_BADGE =
   "absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] leading-none font-semibold text-brand-navy tabular-nums ring-2 ring-card-solid"
@@ -85,7 +85,7 @@ export function AppRail({ activeHref }: { activeHref?: string }) {
         </RailTip>
         <RailUser />
 
-        <ul className="flex flex-1 flex-col items-center justify-center gap-1.5">
+        <ul className="flex flex-1 flex-col items-center justify-center gap-1.5 [@media(max-height:820px)]:gap-0.5">
           {RAIL_ITEMS.map((item) => {
             const active = isActivePath(pathname, item.href)
             const { count, label } = countFor(item)

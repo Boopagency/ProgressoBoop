@@ -1,229 +1,160 @@
 "use client"
 
-import { CalendarDays, Route } from "lucide-react"
-import { useState, useTransition, type ReactNode } from "react"
-import { toast } from "sonner"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { useState, useTransition } from "react"
 
-import { DatePicker } from "@/components/date-picker"
 import { SegmentedControl } from "@/components/segmented-control"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { startJourney } from "@/features/journey/actions"
-import {
-  JOURNEY_LINE_LABEL,
-  JOURNEY_MODE_HINT,
-  JOURNEY_MODE_LABEL,
-  JOURNEY_PHASE_LABEL,
-  type JourneyLine,
-  type JourneyMode,
-  type JourneyPhase,
-} from "@/features/journey/catalog"
+import { JOURNEY_LINE_LABEL, type JourneyLine } from "@/features/journey/catalog"
+import { journeyHref, missingLines, stageOf, type JourneyRecord } from "@/features/journey/logic"
 import { useWorkspace } from "@/features/workspace/workspace-provider"
-import { formatShortDate } from "@/lib/dates"
 import type { DateKey } from "@/lib/types"
 
-/** Fases em que um cliente pode entrar na jornada (a saída vem só pela renovação). */
-const START_PHASES: JourneyPhase[] = ["entry", "onboarding", "ongoing", "renewal"]
+type Start = "entry" | "ongoing"
 
-const PHASE_HINT: Record<JourneyPhase, string> = {
-  entry: "Cliente recém-fechado: contrato, boas-vindas, acessos e kickoff.",
-  onboarding: "Já passou da entrada: as sprints até a 1ª publicação.",
-  ongoing: "Cliente que já está rodando (ex.: Velmont, Bárbara, Hertmann).",
-  renewal: "O contrato está acabando: relatório e proposta.",
-  offboarding: "",
+const START_HINT: Record<Start, string> = {
+  entry: "Entra no Onboarding, do contrato ao primeiro post.",
+  ongoing: "Vai direto para o Ongoing, no mês de hoje.",
 }
 
-export interface StartJourneyTarget {
-  clientId: string | null
-  /** Linhas que o cliente ainda não tem (a primeira vem escolhida). */
-  lines: JourneyLine[]
-}
-
-/** "Iniciar jornada": a linha de serviço, a fase atual, o modo do onboarding e as datas. */
+/** "Começar": o cliente, o serviço e se ele está entrando agora ou já posta. O resto o sistema calcula. */
 export function StartJourneyDialog({
-  target,
-  today,
+  open,
   onOpenChange,
+  ...form
 }: {
-  target: StartJourneyTarget | null
-  today: DateKey
+  open: boolean
   onOpenChange: (open: boolean) => void
+  /** Já escolhido (na ficha ou na lista); `null`, a pessoa escolhe. */
+  clientId: string | null
+  journeys: JourneyRecord[]
+  today: DateKey
 }) {
   return (
-    <Dialog open={target !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 p-0 sm:max-w-[520px]">
-        <DialogTitle className="sr-only">Iniciar jornada</DialogTitle>
-        <DialogDescription className="sr-only">Linha de serviço, fase atual e datas da jornada do cliente.</DialogDescription>
-        {target ? <StartForm key={`${target.clientId}:${target.lines.join()}`} target={target} today={today} onDone={() => onOpenChange(false)} /> : null}
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[460px]">
+        {open ? <StartForm key={form.clientId} {...form} onDone={() => onOpenChange(false)} /> : null}
       </DialogContent>
     </Dialog>
   )
 }
 
-function StartForm({ target, today, onDone }: { target: StartJourneyTarget; today: DateKey; onDone: () => void }) {
-  const { clients } = useWorkspace()
-  const [clientId, setClientId] = useState<string | null>(target.clientId)
-  const [line, setLine] = useState<JourneyLine>(target.lines[0] ?? "social")
-  const [phase, setPhase] = useState<JourneyPhase>(target.clientId ? "ongoing" : "entry")
-  const [mode, setMode] = useState<JourneyMode>("full")
-  const [startedOn, setStartedOn] = useState<DateKey>(today)
-  const [contractEnd, setContractEnd] = useState<DateKey | null>(null)
+function StartForm({
+  clientId: initialClient,
+  journeys,
+  today,
+  onDone,
+}: {
+  clientId: string | null
+  journeys: JourneyRecord[]
+  today: DateKey
+  onDone: () => void
+}) {
+  const router = useRouter()
+  const { clients, clientById } = useWorkspace()
+  const [clientId, setClientId] = useState(initialClient)
+  const [chosenLine, setLine] = useState<JourneyLine>("social")
+  const [phase, setPhase] = useState<Start>("entry")
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
-  const lineOptions = (target.lines.length > 0 ? target.lines : (["social", "traffic"] as JourneyLine[])).map((value) => ({
-    value,
-    label: JOURNEY_LINE_LABEL[value],
-  }))
+
+  /** Os serviços que o cliente ainda não tem em andamento. */
+  const linesOf = (id: string | null) => missingLines(journeys.filter((journey) => journey.client_id === id && !journey.ended_on))
+  const lines = linesOf(clientId)
+  const line = lines.includes(chosenLine) ? chosenLine : lines[0]
 
   function submit() {
-    if (!clientId) return setError("Escolha o cliente.")
+    if (!clientId || !line) return setError("Escolha o cliente.")
     setError(null)
     startTransition(async () => {
-      const result = await startJourney({
-        client_id: clientId,
-        line,
-        phase,
-        mode,
-        phase_started_on: startedOn,
-        contract_ends_on: contractEnd,
-      })
-      if (!result.ok) {
-        setError(result.error)
-        return
-      }
-      toast.success("Jornada iniciada", { description: `${JOURNEY_LINE_LABEL[line]} · ${JOURNEY_PHASE_LABEL[phase]}` })
+      const result = await startJourney({ client_id: clientId, line, phase, phase_started_on: today, contract_ends_on: null })
+      if (!result.ok) return setError(result.error)
       onDone()
+      router.push(journeyHref(stageOf(phase), clientId))
     })
   }
 
   return (
     <form
+      className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault()
         submit()
       }}
     >
-      <div className="space-y-4 px-5 pt-5 pb-4">
-        <div>
-          <p className="flex items-center gap-1.5 text-xs font-medium text-brand-ink">
-            <Route className="size-3.5" aria-hidden="true" />
-            Jornada do cliente
-          </p>
-          <h2 className="mt-1 font-display text-lg leading-7 font-medium tracking-tight text-foreground">Iniciar jornada</h2>
-          <p className="text-xs text-muted-foreground">Nada muda sozinho: escolha onde o cliente está hoje. As etapas seguem o processo da Boop.</p>
-        </div>
-
-        {target.clientId ? null : (
-          <Field label="Cliente">
-            <Select value={clientId ?? undefined} onValueChange={setClientId}>
-              <SelectTrigger aria-label="Cliente" className="h-9 w-full shadow-none">
-                <SelectValue placeholder="Escolha o cliente" />
-              </SelectTrigger>
-              <SelectContent position="popper" align="start">
-                {clients
-                  .filter((client) => client.active)
-                  .map((client) => (
-                    <SelectItem key={client.id} value={client.id}>
-                      {client.name}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        )}
-
-        <Field label="Linha de serviço">
-          {lineOptions.length > 1 ? (
-            <SegmentedControl aria-label="Linha de serviço" value={line} onValueChange={setLine} options={lineOptions} className="w-fit" />
-          ) : (
-            <p className="text-sm text-foreground">{lineOptions[0]?.label}</p>
-          )}
-        </Field>
-
-        <Field label="Fase atual" hint={PHASE_HINT[phase]}>
-          <Select value={phase} onValueChange={(value) => setPhase(value as JourneyPhase)}>
-            <SelectTrigger aria-label="Fase atual" className="h-9 w-full shadow-none">
-              <SelectValue />
+      <DialogHeader>
+        <DialogTitle>{initialClient ? `Começar com ${clientById.get(initialClient)?.name ?? "o cliente"}` : "Começar com um cliente"}</DialogTitle>
+        <DialogDescription>Quem vem de um negócio ganho no Comercial entra sozinho.</DialogDescription>
+      </DialogHeader>
+      {initialClient ? null : (
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-foreground">Cliente</p>
+          <Select value={clientId ?? undefined} onValueChange={setClientId}>
+            <SelectTrigger aria-label="Cliente" className="w-full">
+              <SelectValue placeholder="Escolha o cliente" />
             </SelectTrigger>
-            <SelectContent position="popper" align="start">
-              {START_PHASES.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {JOURNEY_PHASE_LABEL[value]}
-                </SelectItem>
-              ))}
+            <SelectContent>
+              {clients
+                .filter((client) => client.active && linesOf(client.id).length > 0)
+                .map((client) => (
+                  <SelectItem key={client.id} value={client.id}>
+                    {client.name}
+                  </SelectItem>
+                ))}
             </SelectContent>
           </Select>
-        </Field>
-
-        {line === "social" ? (
-          <Field label="Onboarding" hint={JOURNEY_MODE_HINT[mode]}>
-            <SegmentedControl
-              aria-label="Modo do onboarding"
-              value={mode}
-              onValueChange={setMode}
-              options={(["full", "compact"] as const).map((value) => ({ value, label: JOURNEY_MODE_LABEL[value] }))}
-              className="w-fit"
-            />
-          </Field>
-        ) : null}
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="A fase começou em">
-            <DatePicker
-              value={startedOn}
-              onChange={(next) => next && setStartedOn(next > today ? today : next)}
-              today={today}
-              placeholder="Data"
-              aria-label="Começo da fase"
-              icon={<CalendarDays className="size-4 text-muted-foreground" />}
-              renderValue={(value) => <span>{formatShortDate(value, today)}</span>}
-              className="h-9 w-full justify-start border border-input px-3"
-            />
-          </Field>
-          <Field label="Fim do contrato (opcional)">
-            <DatePicker
-              value={contractEnd}
-              onChange={setContractEnd}
-              today={today}
-              placeholder="Pelo Financeiro"
-              clearLabel="Sem data"
-              aria-label="Fim do contrato"
-              icon={<CalendarDays className="size-4 text-muted-foreground" />}
-              renderValue={(value) => <span>{formatShortDate(value, today)}</span>}
-              className="h-9 w-full justify-start border border-input px-3"
-            />
-          </Field>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3">
-        {error ? (
-          <p className="text-xs text-destructive" role="alert">
-            {error}
+          <p className="text-xs text-muted-foreground">
+            Não está na lista?{" "}
+            <Link href="/clientes?novo=1" className="font-medium text-brand-ink underline-offset-4 hover:underline">
+              Cadastre o cliente
+            </Link>{" "}
+            e volte aqui.
           </p>
-        ) : (
-          <span />
-        )}
-        <div className="ml-auto flex shrink-0 gap-2">
-          <Button type="button" variant="ghost" size="sm" onClick={onDone}>
-            Cancelar
-          </Button>
-          <Button type="submit" size="sm" disabled={isPending} className="gap-1.5">
-            <Route className="size-3.5" />
-            {isPending ? "Iniciando…" : "Iniciar jornada"}
-          </Button>
         </div>
+      )}
+      <div className="space-y-1.5">
+        <p className="text-xs font-medium text-foreground">Onde ele está hoje</p>
+        <SegmentedControl
+          aria-label="Onde o cliente está hoje"
+          value={phase}
+          onValueChange={setPhase}
+          options={[
+            { value: "entry", label: "Entrando agora" },
+            { value: "ongoing", label: "Já posta com a gente" },
+          ]}
+          className="w-fit max-w-full"
+        />
+        <p className="text-xs text-muted-foreground">{START_HINT[phase]}</p>
       </div>
+      {lines.length > 1 ? (
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-foreground">Serviço</p>
+          <SegmentedControl
+            aria-label="Serviço"
+            value={line ?? "social"}
+            onValueChange={setLine}
+            options={lines.map((value) => ({ value, label: JOURNEY_LINE_LABEL[value] }))}
+            className="w-fit max-w-full"
+          />
+        </div>
+      ) : null}
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancelar
+        </Button>
+        <Button type="submit" disabled={isPending}>
+          {isPending ? "Começando…" : "Começar"}
+        </Button>
+      </DialogFooter>
     </form>
-  )
-}
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      {children}
-      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
-    </div>
   )
 }

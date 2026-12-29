@@ -191,9 +191,8 @@ Todas as migrations do repositório estão aplicadas no Supabase (a última é
 
 - **Onboarding e Ongoing no lugar da Jornada:** 17 tarefas em 5 passos até o 1º
   post (eram 27) e 6 por mês (eram 9), cada tela com filtro por cliente. Sem
-  mapa, quadro nem modo compacto. Migration `journey_short`, a aplicar depois do
-  merge: até lá, marcar "Definir a persona" e "Definir a voz" dá erro e a
-  estratégia não se marca sozinha.
+  mapa, quadro nem modo compacto (#131). Migration
+  20261229191919_journey_short, aplicada em 29/12.
 - **Estratégia:** formato que costuma render mais em cada etapa.
 
 ## Em andamento (09/11/2026)

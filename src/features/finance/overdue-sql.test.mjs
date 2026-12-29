@@ -1,4 +1,4 @@
-// Compara a regra dos atrasos em SQL (migration 20261030120000_portal_finance)
+// Compara a regra dos atrasos em SQL (migration 20261030002148_portal_finance)
 // com a do app (logic.ts), num Postgres descartável. Precisa do psql e de um
 // servidor local onde se possa criar um banco (nunca o Supabase):
 //   FINANCE_SQL_TEST_DB="host=/var/run/postgresql port=5432 user=postgres" \
@@ -14,7 +14,7 @@ import { load } from "./test-setup.mjs"
 
 const server = process.env.FINANCE_SQL_TEST_DB
 const database = `finance_sql_test_${process.pid}`
-const migration = new URL("../../../supabase/migrations/20261030120000_portal_finance.sql", import.meta.url)
+const migration = new URL("../../../supabase/migrations/20261030002148_portal_finance.sql", import.meta.url)
 
 function psql(sql, { db = database, singleTransaction = false } = {}) {
   const args = [`${server} dbname=${db}`, "-v", "ON_ERROR_STOP=1", "-X", "-q", "-At"]

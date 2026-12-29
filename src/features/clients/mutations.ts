@@ -90,7 +90,7 @@ async function ensureReview(
 
   const { data: created, error: insertError } = await supabase
     .from("client_reviews")
-    .insert({ client_id: clientId, period, checklist: defaultChecklist() as unknown as Json })
+    .insert({ client_id: clientId, period, checklist: defaultChecklist() as unknown as NonNullable<Json> })
     .select("id")
     .single()
   if (insertError) {
@@ -118,7 +118,7 @@ export async function writeReview(
     const { checklist, ...rest } = parsed.value
     const { error } = await supabase
       .from("client_reviews")
-      .update({ ...rest, ...(checklist ? { checklist: checklist as unknown as Json } : {}) })
+      .update({ ...rest, ...(checklist ? { checklist: checklist as unknown as NonNullable<Json> } : {}) })
       .eq("id", review.data.id)
     if (error) return dbFailure(error, "Não foi possível salvar a revisão.")
   }

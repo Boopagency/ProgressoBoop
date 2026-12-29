@@ -105,7 +105,7 @@ export async function generateStudio(raw: unknown, clientId: string | null, usd:
     endpoint,
     preset: draft.mode === "effect" ? draft.preset : null,
     prompt: draft.prompt.trim(),
-    params: JSON.parse(JSON.stringify({ ...draft, batch: 1 })) as Json,
+    params: JSON.parse(JSON.stringify({ ...draft, batch: 1 })) as NonNullable<Json>,
     reference_paths: draft.refs.map((ref) => ref.src),
     cost_usd: usd !== null && Number.isFinite(usd) && usd >= 0 ? usd : null,
   }))

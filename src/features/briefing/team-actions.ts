@@ -292,7 +292,7 @@ export async function createBriefingQuestion(blockId: string, input: unknown): P
 
   const { data, error } = await supabase
     .from("briefing_questions")
-    .insert({ block_id: blockId, position: next.position, ...question.data, options: question.data.options as Json })
+    .insert({ block_id: blockId, position: next.position, ...question.data, options: question.data.options as NonNullable<Json> })
     .select("id")
     .single()
   if (error) return dbFailure(error, "Não foi possível criar a pergunta.")
@@ -340,7 +340,7 @@ export async function updateBriefingQuestion(id: string, input: unknown): Promis
 
   const { data, error } = await supabase
     .from("briefing_questions")
-    .update(patch as { text: string; options: Json })
+    .update(patch as { text: string; options: NonNullable<Json> })
     .eq("id", id)
     .select("id")
   if (error) return dbFailure(error, "Não foi possível salvar a pergunta.")

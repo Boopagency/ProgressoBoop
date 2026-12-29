@@ -8,10 +8,13 @@ import { publishLabel } from "@/features/content/logic"
 import { FormatIcon } from "@/features/content/post-meta"
 import {
   emptyStages,
+  formatFits,
   inFocus,
   monthName,
   monthWeeks,
+  STAGE_FORMATS,
   STAGE_ROLE,
+  stageFormatLabel,
   stageGoal,
   stageModels,
   stageName,
@@ -140,6 +143,7 @@ export function StrategyCanvas(props: StrategyCanvasProps) {
                 ) : null}
               </PartCard>
               <div className="relative ml-4 flex flex-col gap-4 border-l border-glow/40 pt-4 pl-5">
+                {team ? <FormatHint stage={stage} posts={strategy.posts.filter((post) => post.strategy_stage === stage)} /> : null}
                 {stageModels(strategy, stage).map(({ model, posts }) => (
                   <section
                     key={model ?? ""}
@@ -197,6 +201,25 @@ export function StrategyCanvas(props: StrategyCanvasProps) {
           ) : null}
         </ol>
       </CanvasFrame>
+    </div>
+  )
+}
+
+/** Só para a equipe: o formato que costuma render na etapa e o número para olhar; avisa se nenhum post é dele. */
+function FormatHint({ stage, posts }: { stage: StrategyStage; posts: StrategyPost[] }) {
+  const { why, watch } = STAGE_FORMATS[stage]
+  const missing = posts.length > 0 && !posts.some((post) => formatFits(post.format, stage))
+  return (
+    <div className="text-[13px] leading-5 text-muted-foreground">
+      <p>
+        <span className="font-medium text-foreground">{stageFormatLabel(stage)}</span> costuma render mais aqui. {why}
+      </p>
+      <p className="text-xs leading-5 text-subtle-foreground">De olho em: {watch}.</p>
+      {missing ? (
+        <div className="mt-1.5">
+          <Missing alert>Nenhum post desta etapa é {stageFormatLabel(stage)}</Missing>
+        </div>
+      ) : null}
     </div>
   )
 }

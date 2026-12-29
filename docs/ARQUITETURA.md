@@ -1392,6 +1392,11 @@ pedido → aprovada → encerrada.
   sinal de cada etapa; `models` é a lista do mês, em texto livre (React, tela
   dividida, podcast…). Um modelo usado só num post também entra na lista
   (`strategyModels`, sem diferenciar maiúscula nem acento).
+- **Formato por etapa** (`STAGE_FORMATS` em `logic.ts`, com as fontes): Reels em
+  Descobrir, carrossel ou estático em Confiar, Stories ou estático em Chamar, e
+  o número para olhar em cada uma. É referência de mercado, só para a equipe e o
+  conector; avisa, nunca impede. Com o Instagram do cliente conectado,
+  `content_post_metrics` permite trocar pela média dele.
 - **Pendências** (`pendingItems` em `logic.ts`, a mesma lista na tela e no
   conector): uma por tipo de falta, com o lugar de cada uma. Avisam, não
   impedem; só texto em branco impede de enviar (`missingToSend`).

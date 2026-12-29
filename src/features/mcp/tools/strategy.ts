@@ -19,6 +19,8 @@ import {
   partLabel,
   pendingItems,
   REASON_MAX,
+  STAGE_FORMATS,
+  stageFormatLabel,
   stageGoal,
   stageModels,
   stageName,
@@ -115,6 +117,7 @@ function describe(context: McpContext, clientName: string, strategy: Strategy, u
     ),
     ...STRATEGY_STAGES.map((stage) =>
       section(`Etapa ${stageName(strategy, stage)} · mini sucesso: ${stageGoal(strategy, stage) ?? "(em branco)"}`, [
+        `- Costuma render mais aqui: ${stageFormatLabel(stage)}. De olho em: ${STAGE_FORMATS[stage].watch}.`,
         ...stageModels(strategy, stage).flatMap(({ model, posts }) => [`${model ?? "Sem modelo"}:`, ...posts.map(postLine)]),
         ...(strategy.posts.some((post) => post.strategy_stage === stage) ? [] : ["- nenhum post"]),
       ])

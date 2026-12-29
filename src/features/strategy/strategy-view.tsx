@@ -39,8 +39,10 @@ import {
   sendStrategy,
 } from "@/features/strategy/actions"
 import {
+  bestStageFor,
   changesKeyParts,
   currentApproval,
+  formatFits,
   GOAL_MAX,
   IDEA_MAX,
   missingToSend,
@@ -53,7 +55,9 @@ import {
   partLabel,
   pendingItems,
   REASON_MAX,
+  STAGE_FORMATS,
   STAGE_ROLE,
+  stageFormatLabel,
   stageName,
   STRATEGY_STAGES,
   strategyModels,
@@ -677,6 +681,20 @@ function ModelPicker({
   )
 }
 
+/** O formato combina com a etapa? É só um aviso: quem decide é a pessoa. */
+function FormatNote({ strategy, stage, format }: { strategy: Strategy; stage: StrategyStage; format: ContentFormat }) {
+  const best = bestStageFor(format)
+  if (formatFits(format, stage) || !best) {
+    return format === "text" ? null : <p className="text-xs leading-5 text-muted-foreground">{STAGE_FORMATS[stage].why}</p>
+  }
+  return (
+    <p className="text-xs leading-5 text-attention-ink">
+      {CONTENT_FORMAT_LABEL[format]} costuma render mais em {stageName(strategy, best)}. Para {stageName(strategy, stage)}, prefira{" "}
+      {stageFormatLabel(stage)}.
+    </p>
+  )
+}
+
 /** Um post na estratégia: com `post`, muda onde ele está; sem, escolhe um que já existe ou cria. */
 function PostDialog({
   strategy,
@@ -699,9 +717,11 @@ function PostDialog({
   const [source, setSource] = useState<"existing" | "new">(unlinked.length > 0 ? "existing" : "new")
   const [existingId, setExistingId] = useState("")
   const [title, setTitle] = useState("")
-  const [format, setFormat] = useState<ContentFormat>("reels")
   const [publishOn, setPublishOn] = useState<DateKey | null>(null)
   const [stage, setStage] = useState<StrategyStage>(post?.strategy_stage ?? initialStage)
+  // Enquanto ninguém escolhe o formato, ele é o que mais rende na etapa.
+  const [chosenFormat, setFormat] = useState<ContentFormat | null>(null)
+  const format = chosenFormat ?? STAGE_FORMATS[stage].formats[0]!
   const [chosenWeek, setChosenWeek] = useState<number | null>(post?.strategy_week ?? null)
   const [reason, setReason] = useState(post?.strategy_reason ?? "")
   const [model, setModel] = useState(post?.strategy_model ?? null)
@@ -849,6 +869,7 @@ function PostDialog({
               )}
             </Field>
           </div>
+          {target || source === "new" ? <FormatNote strategy={strategy} stage={stage} format={target?.format ?? format} /> : null}
           <div role="group" aria-label="Modelo" className="space-y-1.5">
             <span className="block text-xs font-medium text-foreground">Modelo</span>
             <ModelPicker

@@ -1398,6 +1398,12 @@ ou veja todos.
   (React, tela dividida, podcast…) e às peças de cada modelo, com o motivo
   inteiro, formato, semana, data e situação. Arrasta com o mouse, tem zoom e o
   botão "Ver tudo"; no celular, vira uma coluna.
+- **Formato por etapa** (só a equipe vê): embaixo de cada etapa, o formato que
+  costuma render mais nela e o número para olhar. Reels em Descobrir (chega em
+  quem não segue), carrossel ou estático em Confiar (salvam e comentam) e
+  Stories ou estático em Chamar (respondem). Post novo já vem com o formato da
+  etapa, e a tela avisa, sem impedir, quando o formato rende mais em outra. É
+  referência de mercado, ainda não o número do cliente.
 - **Faixa de semanas e modelos:** em cima do quadro, a ideia de cada semana e
   os modelos do mês, com quantos posts cada um tem. Tocar numa semana ou num
   modelo acende só as peças dele; "Mostrar tudo" volta.

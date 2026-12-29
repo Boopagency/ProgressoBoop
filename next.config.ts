@@ -5,11 +5,12 @@ const nextConfig: NextConfig = {
   devIndicators: { position: "bottom-right" },
 
   // A tela inicial é Hoje, em /hoje. A antiga tela da reunião de segunda
-  // virou Reuniões.
+  // virou Reuniões, e a Jornada virou Onboarding e Ongoing.
   async redirects() {
     return [
       { source: "/", destination: "/hoje", permanent: false },
       { source: "/segunda", destination: "/reunioes", permanent: false },
+      { source: "/jornada", destination: "/onboarding", permanent: false },
     ]
   },
 }

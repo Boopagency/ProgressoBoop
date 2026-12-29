@@ -1,6 +1,7 @@
 import { comparePosts } from "@/features/content/logic"
 import { addDaysToKey, daysBetween, formatMonthYear, isDateKey, isWithin, monthRangeOf, weekRangeOf, type DateRange } from "@/lib/dates"
 import type { ContentFormat, ContentSlide, ContentStage, DateKey, Timestamp } from "@/lib/types"
+import { CONTENT_FORMAT_LABEL } from "@/lib/labels"
 import { foldText } from "@/lib/text"
 import { isUuid } from "@/lib/utils"
 
@@ -39,6 +40,41 @@ export const STAGE_ROLE: Record<StrategyStage, string> = {
   discover: "Quem ainda não conhece a marca chega até ela.",
   trust: "Quem já chegou entende por que confiar.",
   call: "Quem confia recebe o convite para agir.",
+}
+
+/**
+ * O que costuma render mais em cada etapa no Instagram, e o número que mostra
+ * se rendeu. É referência de mercado (2026), não o número do cliente:
+ * - Reels chegam a quase 3x mais não seguidores que carrossel:
+ *   https://www.fanpagekarma.com/insights/instagram-format-reach/
+ * - Carrossel tem 109% mais engajamento que Reels em quem ele alcança:
+ *   https://buffer.com/resources/data-best-content-format-social-media/
+ * - Stories aparecem para quem já segue e são ordenados pela chance de resposta:
+ *   https://about.instagram.com/blog/announcements/instagram-ranking-explained
+ * Para Chamar não há estudo público grande: vem de como os Stories funcionam.
+ */
+export const STAGE_FORMATS: Record<StrategyStage, { formats: ContentFormat[]; why: string; watch: string }> = {
+  discover: { formats: ["reels"], why: "É o que mais chega em quem ainda não segue.", watch: "alcance de não seguidores, envios e novos seguidores" },
+  trust: { formats: ["carousel", "static"], why: "Quem para e lê, salva e comenta.", watch: "salvamentos e comentários" },
+  call: { formats: ["stories", "static"], why: "Chega em quem já segue e responde na hora.", watch: "respostas, visitas ao perfil e cliques no link" },
+}
+
+/** Vídeo vale como Reels e foto, como estático. */
+const baseFormat = (format: ContentFormat): ContentFormat => (format === "video" ? "reels" : format === "photo" ? "static" : format)
+
+/** O formato costuma render nesta etapa? Texto (LinkedIn) não tem etapa preferida. */
+export function formatFits(format: ContentFormat, stage: StrategyStage): boolean {
+  return format === "text" || STAGE_FORMATS[stage].formats.includes(baseFormat(format))
+}
+
+/** A etapa em que o formato rende mais ("Carrossel" → Confiar). */
+export function bestStageFor(format: ContentFormat): StrategyStage | null {
+  return STRATEGY_STAGES.find((stage) => STAGE_FORMATS[stage].formats.includes(baseFormat(format))) ?? null
+}
+
+/** Os formatos da etapa, por extenso ("Carrossel ou Estático"). */
+export function stageFormatLabel(stage: StrategyStage): string {
+  return STAGE_FORMATS[stage].formats.map((format) => CONTENT_FORMAT_LABEL[format]).join(" ou ")
 }
 
 export interface StrategyPost {

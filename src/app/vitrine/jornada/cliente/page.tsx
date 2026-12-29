@@ -10,12 +10,12 @@ import { todayKey } from "@/lib/dates"
 
 import { VB_CLIENTS, vbEvents, vbPosts, vbReviews } from "../../admin-b/fixtures"
 import { VitrineB } from "../../admin-b/vitrine-b"
-import { vjJourneys } from "../fixtures"
+import { VJ_PICK, vjJourneys } from "../fixtures"
 
 /**
- * A ficha do cliente com a barra da jornada. `?cliente=` escolhe: aurora
+ * A ficha do cliente com o resumo do onboarding ou do ongoing. `?cliente=` escolhe: aurora
  * (padrão: onboarding social + tráfego na entrada), vela, norte, lume ou
- * mare (fora da jornada).
+ * mare (ainda não começou).
  */
 export default function VitrineJourneyClientPage() {
   return (
@@ -25,12 +25,10 @@ export default function VitrineJourneyClientPage() {
   )
 }
 
-const PICK: Record<string, number> = { aurora: 0, norte: 1, vela: 2, lume: 3, mare: 4 }
-
 function Page() {
   const params = useSearchParams()
   const today = todayKey()
-  const client = VB_CLIENTS[PICK[params.get("cliente") ?? "aurora"] ?? 0]!
+  const client = VB_CLIENTS[VJ_PICK[params.get("cliente") ?? "aurora"] ?? 0]!
   const journeys = vjJourneys(today).filter((journey) => journey.client_id === client.id)
   return (
     <VitrineB active="/clientes">

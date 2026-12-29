@@ -151,7 +151,7 @@ export function ClientView({
   instagramCard: ReactNode
   /** Aba "Briefing" (onboarding), montada pela página; sem ela (antes da migration), a aba não aparece. */
   briefingTab?: ReactNode
-  /** Barra da jornada (fase, etapa atual e o que falta), montada pela página; sem ela (antes da migration), nada aparece. */
+  /** Resumo do onboarding ou do ongoing (passos e tarefa atual), montado pela página; sem ela (antes da migration), nada aparece. */
   journeyBar?: ReactNode
 }) {
   const router = useRouter()

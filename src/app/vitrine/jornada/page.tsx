@@ -6,10 +6,11 @@ import { Suspense } from "react"
 import { JourneyView } from "@/features/journey/journey-view"
 import { todayKey } from "@/lib/dates"
 
+import { VB_CLIENTS } from "../admin-b/fixtures"
 import { VitrineB } from "../admin-b/vitrine-b"
-import { vjJourneys } from "./fixtures"
+import { VJ_PICK, vjJourneys } from "./fixtures"
 
-/** A tela Jornada com clientes de exemplo. `?ver=lista` abre a lista. */
+/** As telas Onboarding e Ongoing (`?tela=ongoing`) com clientes de exemplo; `?cliente=aurora` (norte, vela, lume, mare) abre um. */
 export default function VitrineJourneyPage() {
   return (
     <Suspense>
@@ -21,9 +22,11 @@ export default function VitrineJourneyPage() {
 function Page() {
   const params = useSearchParams()
   const today = todayKey()
+  const stage = params.get("tela") === "ongoing" ? "ongoing" : "onboarding"
+  const pick = VJ_PICK[params.get("cliente") ?? ""]
   return (
-    <VitrineB active="/jornada">
-      <JourneyView journeys={vjJourneys(today)} today={today} initialMode={params.get("ver") === "lista" ? "list" : params.get("ver") === "mapa" ? "map" : "board"} />
+    <VitrineB active={`/${stage}`}>
+      <JourneyView stage={stage} journeys={vjJourneys(today)} clientId={pick === undefined ? null : VB_CLIENTS[pick]!.id} today={today} />
     </VitrineB>
   )
 }

@@ -121,3 +121,18 @@ test("pendências: uma por tipo, com o lugar de cada uma", () => {
   assert.deepEqual(list(plain), [])
   assert.deepEqual(list({ ...plain, objective: " ", week_ideas: ["a", "b"] }), [["Texto em branco", ["objective", "week_3", "week_4", "week_5"]]])
 })
+
+test("cada formato tem a etapa em que rende mais: Reels descobre, carrossel dá confiança, Stories chama", () => {
+  assert.deepEqual(["reels", "video", "carousel", "photo", "stories", "text"].map(logic.bestStageFor), [
+    "discover",
+    "discover",
+    "trust",
+    "trust",
+    "call",
+    null,
+  ])
+  assert.equal(logic.formatFits("carousel", "discover"), false)
+  assert.equal(logic.formatFits("photo", "call"), true)
+  assert.equal(logic.formatFits("text", "discover"), true)
+  assert.equal(logic.stageFormatLabel("trust"), "Carrossel ou Estático")
+})

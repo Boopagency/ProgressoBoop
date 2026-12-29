@@ -1099,57 +1099,59 @@ Substitui a antiga tela Segunda (`/segunda` redireciona para cá).
   mês** (seis meses) e **Decisões**.
 - Menu: nova reunião, novo documento do cliente, desativar/reativar e excluir.
 
-### Jornada (`/jornada`) e a barra da ficha (issue #115, item 1)
+### Onboarding (`/onboarding`), Ongoing (`/ongoing`) e o resumo na ficha
 
-Cada cliente anda por **linhas de serviço** (social media e tráfego pago; site
-é projeto) e, em cada uma, pelas fases **Entrada → Onboarding → Ongoing →
-Renovação (→ Saída)**, com as etapas do processo oficial da Boop (SOCIAL 00 a
-07, nos Processos).
+A mesma tela (`journey-view.tsx`) com dois recortes. Cada cliente anda por
+**linhas de serviço** (social media e tráfego pago; site é projeto) e, em cada
+uma, pelas fases **Entrada → Onboarding → Ongoing → Renovação (→ Saída)**. No
+código e no banco o conjunto se chama `journey`; na tela, só Onboarding
+(Entrada e Onboarding) e Ongoing (o resto). `/jornada` redireciona.
 
-- **Mapa** (`journey-map.tsx`, visão "Mapa" da tela Jornada): desenha o
-  catálogo como fluxo de fases e linha do tempo por fase. A posição de cada
-  etapa vem de `mapSlots` (`logic.ts`: do fim da última etapa que vence antes
-  até o prazo; o enésimo dia útil do mês vira ~dia corrido) e o texto do
-  prazo de `targetLabel`. Não lê o banco além das jornadas que a tela já tem.
-- **Catálogo no código** (`src/features/journey/catalog.ts`): fases, etapas,
-  quem age (Boop ou cliente), prazo-alvo (dias úteis desde o começo da fase,
-  com compacto e completo no onboarding social; dia do mês ou enésimo dia útil
-  no ongoing), portões e a regra automática. Nada configurável pela tela.
-- **Banco** (migration `journey`): `client_journeys` (linha, fase, modo, começo
-  da fase, fim do contrato, fim da jornada; uma por cliente e linha) e
-  `journey_marks` (feita, não se aplica ou reaberta, por rodada: o mês no
-  ongoing, o começo da fase nas outras; quem e quando gravados pelo banco).
-  Sem chave estrangeira para `clients`/`profiles` (histórico; o trigger confere
-  o cliente) e sem política de exclusão: encerrar é `ended_on`. Só a equipe lê
-  e grava.
-- **Marcação automática** (`private.journey_facts`): negócio ganho, 1ª fatura
-  paga, responsável definido, acesso ao portal, briefing liberado/enviado,
-  imersão feita, Instagram conectado, 1º post publicado e a revisão mensal do
-  mês. A marcação à mão vale mais; "Reabrir" desliga o automático.
+- **Caminho** (`evaluateJourney().path`): as tarefas vêm em **passos** com nome
+  de resultado. No social, 5 até o 1º post (Entrada, Briefing, Persona e voz,
+  Estratégia e Primeiro mês: 17 tarefas) e 4 por mês (Fechar o mês, Estratégia,
+  Produção e Programar: 6 tarefas, mais uma no fim do trimestre).
+- **Catálogo no código** (`src/features/journey/catalog.ts`): fases, passos,
+  tarefas, quem age (Boop ou cliente), um prazo (dias úteis desde o começo da
+  fase; dia do mês ou enésimo dia útil no ongoing), as que não dá para pular
+  (`gate`), a regra automática (`auto`) e onde a tarefa é feita (`place`, que
+  vira o botão "Abrir" por `placeHref`). Nada configurável pela tela.
+- **Banco** (migrations `journey` e `journey_short`): `client_journeys` (linha,
+  fase, começo da fase, fim do contrato, fim da jornada; uma por cliente e
+  linha; `mode` ficou sem uso) e `journey_marks` (feita, pulada ou reaberta,
+  por rodada: o mês no ongoing, o começo da fase nas outras; quem e quando
+  gravados pelo banco). Sem chave estrangeira para `clients`/`profiles`
+  (histórico; o trigger confere o cliente) e sem política de exclusão: encerrar
+  é `ended_on`. Só a equipe lê e grava.
+- **Marcação automática** (`private.journey_facts`): 1ª fatura paga, acesso ao
+  portal, briefing liberado/enviado, conversa feita, Instagram conectado,
+  estratégia enviada/aprovada (qualquer mês no onboarding; o mês seguinte no
+  ongoing), 1º post publicado e a revisão do mês anterior. A marcação à mão
+  vale mais; desmarcar desliga o automático.
 - **Leitura**: `team_journeys(p_client)`, uma chamada com as jornadas, as
-  marcações e os dados agregados (security invoker). O portal (próximo PR)
-  lê por `portal_journey(target_client)` (security definer, só a versão
-  resumida da jornada do próprio cliente).
-- **Fase que anda**: Entrada e Onboarding andam sozinhas quando a última etapa
-  fica pronta (portões não aceitam "não se aplica"); Ongoing → Renovação pela
-  equipe (destacado 30 dias antes do fim do contrato); Renovação → Ongoing
-  ("Renovou", com o novo fim) ou Saída; Saída pronta encerra a jornada.
-- **Entrada na jornada**: ganhar um negócio inicia a linha do serviço na
-  Entrada (`startJourneyForWonDeal`, depois de `win_deal`); clientes que já
-  rodam entram por "Iniciar jornada", escolhendo a linha e a fase.
-- **Avisos** (`journey_alert`, job `journey-alerts` às 08:13): etapa parada
-  além do prazo-alvo, acessos e materiais sem chegar em 3 dias úteis e 30 dias
+  marcações e os dados agregados (security invoker). O portal pode ler por
+  `portal_journey(target_client)` (security definer), ainda sem tela.
+- **Fase que anda**: Entrada e Onboarding andam sozinhas quando a última tarefa
+  fica pronta; Ongoing → Renovação pela equipe (destacado 30 dias antes do fim
+  do contrato); Renovação → Ongoing ("Renovou", com o novo fim) ou Saída; Saída
+  pronta encerra. Acessos, materiais e Instagram ficam no passo Briefing, para
+  a demora do cliente não travar a Entrada.
+- **Começar**: ganhar um negócio inicia a linha do serviço na Entrada
+  (`startJourneyForWonDeal`, depois de `win_deal`); os outros, por "Começar com
+  um cliente" (entrando agora ou já posta com a gente).
+- **Avisos** (`journey_alert`, job `journey-alerts` às 08:13): tarefa parada
+  além do prazo, acessos e materiais sem chegar em 3 dias úteis e 30 dias
   antes do fim do contrato (o escrito na jornada ou o fim das recorrências do
   Financeiro). Para o responsável do cliente (sem ele, a equipe toda), uma vez
   cada (`private.journey_notices`). A conta espelha `logic.ts` com a cópia do
   catálogo em `private.journey_steps`; `journey-sql.test.mjs` compara os dois.
-- **Tela**: quadro por fase (no celular, as colunas deslizam) ou lista, filtro
-  por linha e por responsável, o que pede ação primeiro (atraso, fase pronta,
-  renovação; depois quem age), há quantos dias está na etapa e o atraso, e os
-  clientes fora da jornada. **Ficha**: a barra no topo com a trilha de fases,
-  a etapa atual, quem age, o que falta e os botões de marcar; as etapas do
-  briefing apontam para a aba dele. Vitrine em `/vitrine/jornada`; prints em
-  `docs/design/prints/jornada/`.
+  Tarefa que sai do processo fica lá como `retired`: a marcação antiga continua
+  válida e o job a ignora. Mudou o catálogo, migration nova com a cópia.
+- **Tela**: sem cliente, uma linha por cliente (o que pede ação primeiro:
+  atraso, fase pronta, renovação; depois quem age) e os que ainda não
+  começaram; com `?cliente=`, os passos empilhados, o atual aberto. **Ficha**: a
+  mesma linha, sem marcar nada ali. Vitrine em `/vitrine/jornada`
+  (`?tela=ongoing`, `?cliente=aurora`).
 
 ### Comunicações (`/comunicacoes`)
 
@@ -1390,6 +1392,11 @@ pedido → aprovada → encerrada.
   sinal de cada etapa; `models` é a lista do mês, em texto livre (React, tela
   dividida, podcast…). Um modelo usado só num post também entra na lista
   (`strategyModels`, sem diferenciar maiúscula nem acento).
+- **Formato por etapa** (`STAGE_FORMATS` em `logic.ts`, com as fontes): Reels em
+  Descobrir, carrossel ou estático em Confiar, Stories ou estático em Chamar, e
+  o número para olhar em cada uma. É referência de mercado, só para a equipe e o
+  conector; avisa, nunca impede. Com o Instagram do cliente conectado,
+  `content_post_metrics` permite trocar pela média dele.
 - **Pendências** (`pendingItems` em `logic.ts`, a mesma lista na tela e no
   conector): uma por tipo de falta, com o lugar de cada uma. Avisam, não
   impedem; só texto em branco impede de enviar (`missingToSend`).
@@ -2197,8 +2204,9 @@ O que mudou em relação à repaginada de nov/2026:
   `bg-shell` + `dot-grid`, cantos de 2rem) guarda o trilho de ícones
   (`AppRail`, só no computador) e as telas. No trilho: a marca num círculo
   azul-marinho, a pessoa (conta, tema e "Sair"), as telas mais usadas
-  (`RAIL_ITEMS` em `nav-items.ts`: Hoje, Tarefas, Conteúdo, Clientes,
-  Calendário e Comunicações), o "Mais" (as outras telas em blocos, agrupadas,
+  (`RAIL_ITEMS` em `nav-items.ts`: Hoje, Tarefas, o caminho do cliente
+  (Onboarding, Briefing, Estratégia, Conteúdo e Ongoing), Studio, Clientes,
+  Calendário e Comunicações; em janela baixa os botões encolhem), o "Mais" (as outras telas em blocos, agrupadas,
   e as visões salvas de tarefas) e o Claude. Nenhuma tela saiu: só ficaram
   dentro do "Mais". O topo (`AppTopbar`) tem a seção num cartão com o ícone
   num quadradinho escuro, a busca, o sino e a pílula escura da equipe com o

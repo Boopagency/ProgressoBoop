@@ -13,6 +13,7 @@ import {
   Megaphone,
   MessagesSquare,
   Presentation,
+  Repeat,
   Route,
   Sparkles,
   Sun,
@@ -50,12 +51,13 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Relacionamento",
     items: [
       { title: "Comercial", href: "/comercial", icon: Handshake },
+      { title: "Onboarding", href: "/onboarding", icon: Route },
+      { title: "Briefing", href: "/briefing", icon: ClipboardList },
       { title: "Estratégia", href: "/estrategia", icon: Workflow },
       { title: "Conteúdo", href: "/conteudo", icon: Megaphone },
+      { title: "Ongoing", href: "/ongoing", icon: Repeat },
       { title: "Studio", href: "/studio", icon: Clapperboard },
       { title: "Clientes", href: "/clientes", icon: Building2 },
-      { title: "Jornada", href: "/jornada", icon: Route },
-      { title: "Briefing", href: "/briefing", icon: ClipboardList },
       { title: "Comunicações", href: "/comunicacoes", icon: MessagesSquare },
     ],
   },
@@ -78,7 +80,19 @@ export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((group) => group.items)
  * Os mais usados, que ficam à vista no trilho do computador. O resto do menu
  * continua igual, só que dentro do "Mais" (nada some, só fica guardado).
  */
-const RAIL_HREFS = ["/hoje", "/tarefas", "/conteudo", "/studio", "/clientes", "/calendario", "/comunicacoes"]
+const RAIL_HREFS = [
+  "/hoje",
+  "/tarefas",
+  "/onboarding",
+  "/briefing",
+  "/estrategia",
+  "/conteudo",
+  "/ongoing",
+  "/studio",
+  "/clientes",
+  "/calendario",
+  "/comunicacoes",
+]
 export const RAIL_ITEMS: NavItem[] = RAIL_HREFS.map((href) => NAV_ITEMS.find((item) => item.href === href)!)
 export const MORE_GROUPS: NavGroup[] = NAV_GROUPS.map((group) => ({
   ...group,

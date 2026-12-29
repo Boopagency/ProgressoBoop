@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 
 import { requireUser } from "@/features/auth/session"
-import type { JourneyMode, JourneyPhase } from "@/features/journey/catalog"
+import type { JourneyPhase } from "@/features/journey/catalog"
 import type { JourneyMarkState } from "@/features/journey/logic"
 import {
   advanceJourneyPhase,
@@ -11,7 +11,7 @@ import {
   decideJourneyRenewal,
   insertJourney,
   markJourneyStep,
-  patchJourney,
+  setJourneyContractEnd,
   type StartJourneyInput,
 } from "@/features/journey/mutations"
 import { todayKey } from "@/lib/dates"
@@ -22,7 +22,8 @@ import type { ActionResult, DateKey } from "@/lib/types"
 
 function refreshed<T extends ActionResult<unknown>>(result: T): T {
   if (result.ok) {
-    revalidatePath("/jornada")
+    revalidatePath("/onboarding")
+    revalidatePath("/ongoing")
     revalidatePath("/clientes/[id]", "page")
   }
   return result
@@ -57,13 +58,9 @@ export async function decideRenewal(input: {
   return refreshed(await decideJourneyRenewal(await createClient(), input, todayKey()))
 }
 
-export async function updateJourney(input: {
-  journey_id: string
-  mode?: JourneyMode
-  contract_ends_on?: DateKey | null
-}): Promise<ActionResult> {
+export async function setContractEnd(input: { journey_id: string; contract_ends_on: DateKey | null }): Promise<ActionResult> {
   await requireUser()
-  return refreshed(await patchJourney(await createClient(), input))
+  return refreshed(await setJourneyContractEnd(await createClient(), input))
 }
 
 export async function endJourney(journeyId: string): Promise<ActionResult> {

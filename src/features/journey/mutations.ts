@@ -5,11 +5,9 @@ import type { PostgrestError } from "@supabase/supabase-js"
 import {
   findStep,
   isJourneyLine,
-  isJourneyMode,
   isJourneyPhase,
   lineForService,
   type JourneyLine,
-  type JourneyMode,
   type JourneyPhase,
 } from "@/features/journey/catalog"
 import {
@@ -32,19 +30,19 @@ import { isUuid } from "@/lib/utils"
  * quem e quando; aqui ficam a rodada, a fase que anda e as datas.
  */
 
-const NOT_FOUND = { ok: false, error: "Essa jornada não existe mais." } as const
+const NOT_FOUND = { ok: false, error: "Esse acompanhamento não existe mais. Recarregue a tela." } as const
 
 const DB_ERRORS: Record<string, string> = {
   client_not_found: "Esse cliente não existe mais.",
-  gate_required: "Portão não pode ficar como “não se aplica”.",
-  unknown_step: "Essa etapa não é desta linha.",
-  journey_fixed: "O cliente e a linha da jornada não mudam.",
+  gate_required: "Essa tarefa não dá para pular: a fase depende dela.",
+  unknown_step: "Essa tarefa não é desta linha.",
+  journey_fixed: "O cliente e o serviço não mudam.",
 }
 
 function failure(error: PostgrestError, message: string) {
   const known = DB_ERRORS[error.message]
   if (known) return { ok: false as const, error: known }
-  if (error.code === "23505") return { ok: false as const, error: "Esse cliente já tem jornada nessa linha." }
+  if (error.code === "23505") return { ok: false as const, error: "Esse cliente já começou nesse serviço." }
   return dbFailure(error, message)
 }
 
@@ -66,7 +64,6 @@ export interface StartJourneyInput {
   client_id: string
   line: JourneyLine
   phase: JourneyPhase
-  mode: JourneyMode
   /** Começo da fase (padrão: hoje). */
   phase_started_on: DateKey
   contract_ends_on: DateKey | null
@@ -77,7 +74,7 @@ export function parseStartInput(input: unknown, today: DateKey): { ok: true; val
   if (!isUuid(value.client_id)) return { ok: false, error: "Escolha o cliente." }
   if (!isJourneyLine(value.line)) return { ok: false, error: "Escolha a linha de serviço." }
   if (!isJourneyPhase(value.phase)) return { ok: false, error: "Escolha a fase atual." }
-  if (value.phase === "offboarding") return { ok: false, error: "A jornada começa na Entrada, no Onboarding, no Ongoing ou na Renovação." }
+  if (value.phase === "offboarding") return { ok: false, error: "O cliente começa na Entrada, no Onboarding, no Ongoing ou na Renovação." }
   const started = value.phase_started_on ?? today
   if (!isDateKey(started) || started > today) return { ok: false, error: "A data de começo da fase não pode ser no futuro." }
   const contract = value.contract_ends_on ?? null
@@ -90,7 +87,6 @@ export function parseStartInput(input: unknown, today: DateKey): { ok: true; val
       client_id: value.client_id,
       line: value.line,
       phase: value.phase,
-      mode: isJourneyMode(value.mode) ? value.mode : "full",
       phase_started_on: started,
       contract_ends_on: contract,
     },
@@ -98,7 +94,7 @@ export function parseStartInput(input: unknown, today: DateKey): { ok: true; val
 }
 
 /**
- * "Iniciar jornada": a linha nova do cliente na fase escolhida (clientes que
+ * "Começar": a linha nova do cliente na fase escolhida (clientes que
  * já rodam entram no ongoing). Se a linha já teve uma jornada encerrada, ela
  * recomeça (as marcações velhas ficam na rodada antiga).
  */
@@ -112,7 +108,6 @@ export async function insertJourney(
   const start = parsed.value
   const fields = {
     phase: start.phase,
-    mode: start.line === "social" ? start.mode : ("full" as const),
     phase_started_on: start.phase_started_on,
     started_on: start.phase_started_on,
     contract_ends_on: start.contract_ends_on,
@@ -125,11 +120,11 @@ export async function insertJourney(
     .eq("client_id", start.client_id)
     .eq("line", start.line)
     .maybeSingle()
-  if (existing.error) return failure(existing.error, "Não foi possível iniciar a jornada.")
+  if (existing.error) return failure(existing.error, "Não foi possível começar.")
   if (existing.data) {
-    if (!existing.data.ended_on) return { ok: false, error: "Esse cliente já tem jornada nessa linha." }
+    if (!existing.data.ended_on) return { ok: false, error: "Esse cliente já começou nesse serviço." }
     const { error } = await supabase.from("client_journeys").update(fields).eq("id", existing.data.id)
-    if (error) return failure(error, "Não foi possível iniciar a jornada.")
+    if (error) return failure(error, "Não foi possível começar.")
     return { ok: true, data: { id: existing.data.id } }
   }
 
@@ -138,7 +133,7 @@ export async function insertJourney(
     .insert({ client_id: start.client_id, line: start.line, ...fields })
     .select("id")
     .single()
-  if (error) return failure(error, "Não foi possível iniciar a jornada.")
+  if (error) return failure(error, "Não foi possível começar.")
   return { ok: true, data: { id: data.id } }
 }
 
@@ -168,7 +163,7 @@ export async function startJourneyForWonDeal(
     if (existing.data && !existing.data.ended_on) return
     const result = await insertJourney(
       supabase,
-      { client_id: clientId, line, phase: "entry", mode: "full", phase_started_on: today, contract_ends_on: null },
+      { client_id: clientId, line, phase: "entry", phase_started_on: today, contract_ends_on: null },
       today
     )
     if (!result.ok) throw new Error(result.error)
@@ -197,21 +192,21 @@ export async function markJourneyStep(
 ): Promise<ActionResult<{ advanced: JourneyPhase | null }>> {
   const value = input && typeof input === "object" ? (input as Record<string, unknown>) : {}
   const state = MARK_STATES.find((candidate) => candidate === value.state)
-  if (!state || typeof value.step_key !== "string") return { ok: false, error: "Etapa inválida." }
+  if (!state || typeof value.step_key !== "string") return { ok: false, error: "Tarefa inválida." }
   const note = typeof value.note === "string" && value.note.trim() ? value.note.trim().slice(0, 500) : null
 
   const record = await loadJourney(supabase, String(value.journey_id ?? ""))
   if (!record) return NOT_FOUND
-  if (record.ended_on) return { ok: false, error: "Essa jornada já terminou." }
+  if (record.ended_on) return { ok: false, error: "Esse acompanhamento já terminou." }
   const found = findStep(record.line, value.step_key)
-  if (!found || found.phase !== record.phase) return { ok: false, error: "Essa etapa não é da fase atual." }
-  if (state === "not_applicable" && !canSkip(found.step)) return { ok: false, error: "Portão não pode ficar como “não se aplica”." }
+  if (!found || found.phase !== record.phase) return { ok: false, error: "Essa tarefa não é da fase atual." }
+  if (state === "not_applicable" && !canSkip(found.step)) return { ok: false, error: DB_ERRORS.gate_required! }
 
   const round = journeyRound(record.phase, record.phase_started_on, today)
   const { error } = await supabase
     .from("journey_marks")
     .upsert({ journey_id: record.id, step_key: found.step.key, round, state, note }, { onConflict: "journey_id,step_key,round" })
-  if (error) return failure(error, "Não foi possível marcar a etapa.")
+  if (error) return failure(error, "Não foi possível marcar a tarefa.")
 
   const next = AUTO_ADVANCE[record.phase]
   if (!next || state === "open") return { ok: true, data: { advanced: null } }
@@ -251,7 +246,7 @@ export async function advanceJourneyPhase(
 ): Promise<ActionResult<{ phase: JourneyPhase | null }>> {
   const record = await loadJourney(supabase, id)
   if (!record) return NOT_FOUND
-  if (record.ended_on) return { ok: false, error: "Essa jornada já terminou." }
+  if (record.ended_on) return { ok: false, error: "Esse acompanhamento já terminou." }
   const status = evaluateJourney(record, today)
 
   if (record.phase === "renewal") return { ok: false, error: "Na renovação, registre a decisão do cliente." }
@@ -261,7 +256,7 @@ export async function advanceJourneyPhase(
   }
   if (!status.complete) {
     const missing = status.pending.length
-    return { ok: false, error: `Ainda ${missing === 1 ? "falta 1 etapa" : `faltam ${missing} etapas`} nesta fase.` }
+    return { ok: false, error: `Ainda ${missing === 1 ? "falta 1 tarefa" : `faltam ${missing} tarefas`} nesta fase.` }
   }
   if (record.phase === "offboarding") {
     const ended = await closeJourney(supabase, id, today)
@@ -287,7 +282,7 @@ export async function decideJourneyRenewal(
   }
   const record = await loadJourney(supabase, String(value.journey_id ?? ""))
   if (!record) return NOT_FOUND
-  if (record.phase !== "renewal" || record.ended_on) return { ok: false, error: "Essa jornada não está na renovação." }
+  if (record.phase !== "renewal" || record.ended_on) return { ok: false, error: "Esse cliente não está na renovação." }
 
   const round = journeyRound(record.phase, record.phase_started_on, today)
   const { error } = await supabase
@@ -302,27 +297,19 @@ export async function decideJourneyRenewal(
   return moved.ok ? { ok: true, data: { phase } } : moved
 }
 
-/** Modo do onboarding (só social) e fim do contrato. */
-export async function patchJourney(supabase: SupabaseServerClient, input: unknown): Promise<ActionResult> {
+/** Fim do contrato escrito pela equipe (`null`: vale o do Financeiro). */
+export async function setJourneyContractEnd(supabase: SupabaseServerClient, input: unknown): Promise<ActionResult> {
   const value = input && typeof input === "object" ? (input as Record<string, unknown>) : {}
   if (!isUuid(value.journey_id)) return NOT_FOUND
-  const patch: { mode?: JourneyMode; contract_ends_on?: DateKey | null } = {}
-  if ("mode" in value) {
-    if (!isJourneyMode(value.mode)) return { ok: false, error: "Modo inválido." }
-    patch.mode = value.mode
-  }
-  if ("contract_ends_on" in value) {
-    if (value.contract_ends_on !== null && !isDateKey(value.contract_ends_on)) return { ok: false, error: "Data inválida." }
-    patch.contract_ends_on = value.contract_ends_on
-  }
-  if (Object.keys(patch).length === 0) return { ok: true, data: null }
-  const { data, error } = await supabase.from("client_journeys").update(patch).eq("id", value.journey_id).select("id")
-  if (error) return failure(error, "Não foi possível salvar a jornada.")
+  const contract = value.contract_ends_on ?? null
+  if (contract !== null && !isDateKey(contract)) return { ok: false, error: "Data inválida." }
+  const { data, error } = await supabase.from("client_journeys").update({ contract_ends_on: contract }).eq("id", value.journey_id).select("id")
+  if (error) return failure(error, "Não foi possível salvar.")
   if (data.length === 0) return NOT_FOUND
   return { ok: true, data: null }
 }
 
-/** Encerrar a jornada (fim da saída, ou começou por engano). Pode recomeçar por "Iniciar jornada". */
+/** Encerrar a jornada (fim da saída, ou começou por engano). Pode recomeçar por "Começar". */
 export async function closeJourney(supabase: SupabaseServerClient, id: string, today: DateKey): Promise<ActionResult> {
   if (!isUuid(id)) return NOT_FOUND
   const { data, error } = await supabase
@@ -331,7 +318,7 @@ export async function closeJourney(supabase: SupabaseServerClient, id: string, t
     .eq("id", id)
     .is("ended_on", null)
     .select("id")
-  if (error) return failure(error, "Não foi possível encerrar a jornada.")
+  if (error) return failure(error, "Não foi possível encerrar.")
   if (data.length === 0) return NOT_FOUND
   return { ok: true, data: null }
 }

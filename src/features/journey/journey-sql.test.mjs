@@ -1,5 +1,5 @@
-// Testa a migration da jornada (20261109103943_journey) num Postgres
-// descartável: a cópia do catálogo igual à do código, o RLS (só a equipe), as
+// Testa as migrations da jornada (*_journey.sql e *_journey_short.sql) num
+// Postgres descartável: a cópia do catálogo igual à do código, o RLS (só a equipe), as
 // travas das marcações, a leitura do portal, as etapas que faltam e os prazos
 // iguais aos de logic.ts e os avisos do job (uma vez cada). Precisa do psql e
 // de um servidor local onde se possa criar um banco (nunca o Supabase):
@@ -78,6 +78,8 @@ create table public.client_briefings (client_id uuid primary key, status public.
   submitted_at timestamptz, immersion_at timestamptz, updated_at timestamptz not null default now());
 create table public.social_accounts (client_id uuid not null, network text not null, status text not null, connected_at timestamptz not null default now());
 create table public.content_posts (id uuid primary key default gen_random_uuid(), client_id uuid not null, published_at timestamptz);
+create type public.strategy_status as enum ('draft', 'awaiting_approval', 'changes_requested', 'approved', 'closed');
+create table public.content_strategies (client_id uuid not null, month date not null, status public.strategy_status not null default 'draft');
 create table public.client_reviews (client_id uuid not null, period date not null, done boolean not null default false);
 create table public.notifications (
   id uuid primary key default gen_random_uuid(), user_id uuid not null, kind public.notification_kind not null,
@@ -110,6 +112,7 @@ const B = "b0000000-0000-4000-8000-000000000002" // social, Ongoing, contrato ac
 const C = "c0000000-0000-4000-8000-000000000003" // tráfego, Onboarding
 const D = "d0000000-0000-4000-8000-000000000004" // inativo
 const E = "e0000000-0000-4000-8000-000000000005" // social, Ongoing começado no meio do mês
+const F = "f0000000-0000-4000-8000-000000000006" // social, Onboarding, com a estratégia aprovada
 
 const J = {
   A: "a1000000-0000-4000-8000-000000000001",
@@ -117,6 +120,7 @@ const J = {
   C: "c1000000-0000-4000-8000-000000000003",
   D: "d1000000-0000-4000-8000-000000000004",
   E: "e1000000-0000-4000-8000-000000000005",
+  F: "f1000000-0000-4000-8000-000000000007",
 }
 
 const skip = !server
@@ -131,17 +135,22 @@ before(() => {
     insert into public.profiles values ('${OWNER}'), ('${TEAMMATE}');
     insert into public.clients (id, name, active, owner_id) values
       ('${A}', 'Alfa', true, '${OWNER}'), ('${B}', 'Beta', true, null), ('${C}', 'Gama', true, '${OWNER}'),
-      ('${D}', 'Delta', false, null), ('${E}', 'Épsilon', true, '${TEAMMATE}');
+      ('${D}', 'Delta', false, null), ('${E}', 'Épsilon', true, '${TEAMMATE}'), ('${F}', 'Zeta', true, '${TEAMMATE}');
     insert into public.client_members (client_id, user_id) values ('${A}', '${MEMBER}'), ('${C}', '${OTHER_MEMBER}');
     insert into public.deals (client_id, stage, closed_on) values ('${A}', 'won', '2026-11-02');
     insert into public.finance_recurrences (client_id, account, ends_on) values ('${B}', 'client_revenue', '2026-12-01');
-    insert into public.client_reviews (client_id, period, done) values ('${B}', '2026-11-01', true), ('${E}', '2026-11-01', true);
-    insert into public.client_journeys (id, client_id, line, phase, mode, phase_started_on, started_on, contract_ends_on) values
-      ('${J.A}', '${A}', 'social', 'entry', 'full', '2026-11-02', '2026-11-02', null),
-      ('${J.B}', '${B}', 'social', 'ongoing', 'full', '2026-09-01', '2026-06-01', null),
-      ('${J.C}', '${C}', 'traffic', 'onboarding', 'full', '2026-11-06', '2026-11-02', null),
-      ('${J.D}', '${D}', 'social', 'entry', 'full', '2026-10-01', '2026-10-01', null),
-      ('${J.E}', '${E}', 'social', 'ongoing', 'compact', '2026-11-05', '2026-10-01', null);
+    insert into public.client_reviews (client_id, period, done) values ('${B}', '2026-10-01', true), ('${E}', '2026-10-01', true), ('${E}', '2026-11-01', true);
+    insert into public.content_strategies (client_id, month, status) values
+      ('${B}', '2026-12-01', 'awaiting_approval'), ('${B}', '2026-11-01', 'closed'), ('${E}', '2026-12-01', 'draft'), ('${F}', '2026-11-01', 'approved');
+    insert into public.client_journeys (id, client_id, line, phase, phase_started_on, started_on, contract_ends_on) values
+      ('${J.A}', '${A}', 'social', 'entry', '2026-11-02', '2026-11-02', null),
+      ('${J.B}', '${B}', 'social', 'ongoing', '2026-09-01', '2026-06-01', null),
+      ('${J.C}', '${C}', 'traffic', 'onboarding', '2026-11-06', '2026-11-02', null),
+      ('${J.D}', '${D}', 'social', 'entry', '2026-10-01', '2026-10-01', null),
+      ('${J.E}', '${E}', 'social', 'ongoing', '2026-11-05', '2026-10-01', null),
+      -- Modo compacto, de antes da jornada enxuta: o prazo agora é o mesmo.
+      ('${J.F}', '${F}', 'social', 'onboarding', '2026-11-02', '2026-10-28', null);
+    update public.client_journeys set mode = 'compact' where id = '${J.F}';
   `)
 })
 
@@ -152,47 +161,34 @@ after(() => {
 
 test("a cópia do catálogo no banco é igual à do código", { skip }, () => {
   const rows = JSON.parse(
-    psql(`select coalesce(json_agg(row_to_json(s) order by s.line, s.phase, s.position), '[]') from private.journey_steps s`)
+    psql(`select coalesce(json_agg(row_to_json(s) order by s.line, s.phase, s.position), '[]') from private.journey_steps s where not s.retired`)
   )
-  for (const def of Object.values(JOURNEY_CATALOG)) {
-    for (const phase of def.phases) {
-      const dbSteps = rows.filter((row) => row.line === def.line && row.phase === phase.phase)
-      assert.deepEqual(
-        dbSteps.map((row) => row.step_key),
-        phase.steps.map((step) => step.key),
-        `ordem das etapas: ${def.line}/${phase.phase}`
+  const row = ({ line, phase, step_key, name, actor, gate, auto, target_kind, target_full, target_compact, quarterly }) => ({
+    line, phase, step_key, name, actor, gate, auto, target_kind, target_full, target_compact, quarterly,
+  })
+  const fromCatalog = Object.entries(JOURNEY_CATALOG).flatMap(([line, phases]) =>
+    phases.flatMap(({ phase, steps }) =>
+      steps.map((step) =>
+        row({
+          line,
+          phase,
+          step_key: step.key,
+          name: step.name,
+          actor: step.actor,
+          gate: Boolean(step.gate),
+          auto: step.auto ?? null,
+          target_kind: step.target.kind,
+          target_full: step.target.day,
+          target_compact: step.target.day,
+          quarterly: Boolean(step.quarterly),
+        })
       )
-      phase.steps.forEach((step, index) => {
-        const row = dbSteps[index]
-        const target = step.target
-        assert.deepEqual(
-          {
-            name: row.name,
-            actor: row.actor,
-            gate: row.gate,
-            auto: row.auto,
-            kind: row.target_kind,
-            full: row.target_full,
-            compact: row.target_compact,
-            quarterly: row.quarterly,
-          },
-          {
-            name: step.name,
-            actor: step.actor,
-            gate: Boolean(step.gate),
-            auto: step.auto ?? null,
-            kind: target.kind,
-            full: target.kind === "business_days" ? target.full : target.day,
-            compact: target.kind === "business_days" ? target.compact : target.day,
-            quarterly: Boolean(step.quarterly),
-          },
-          `${def.line}/${step.key}`
-        )
-      })
-    }
-  }
-  const total = Object.values(JOURNEY_CATALOG).reduce((sum, def) => sum + def.phases.reduce((n, phase) => n + phase.steps.length, 0), 0)
-  assert.equal(rows.length, total)
+    )
+  )
+  // A ordem dentro da fase conta; a das fases (ordem do enum) é a mesma do catálogo.
+  assert.deepEqual(rows.map(row), fromCatalog)
+  // O que saiu do processo continua válido nas marcações antigas.
+  assert.equal(psql("select count(*) from private.journey_steps where retired and step_key in ('kickoff', 'moodboard', 'month_numbers')"), "4")
 })
 
 test("a migration não tem palavras que travam a ferramenta do Supabase", { skip }, () => {
@@ -202,7 +198,7 @@ test("a migration não tem palavras que travam a ferramenta do Supabase", { skip
 })
 
 test("só a equipe lê e grava a jornada", { skip }, () => {
-  assert.equal(as(OWNER, "select count(*) from public.client_journeys"), "5")
+  assert.equal(as(OWNER, "select count(*) from public.client_journeys"), "6")
   assert.equal(as(MEMBER, "select count(*) from public.client_journeys"), "0")
   assert.equal(as(MEMBER, "select count(*) from public.journey_marks"), "0")
   assert.equal(as(MEMBER, "select public.team_journeys()::text"), "[]")
@@ -246,8 +242,6 @@ test("criar e marcar: o cliente existe, quem e quando são do banco, portão nã
     /unknown_step/
   )
   assert.match(failsAs(OWNER, `update public.journey_marks set round = '2026-11-03' where journey_id = '${J.A}'`), /mark_fixed/)
-  // Volta ao que era: o kickoff fica pendente para os testes de baixo.
-  as(OWNER, `update public.journey_marks set state = 'open' where journey_id = '${J.A}' and step_key = 'kickoff'`)
 })
 
 test("o portal lê só a versão resumida da própria jornada", { skip }, () => {
@@ -292,10 +286,9 @@ function fromDatabase(today) {
 test("as etapas que faltam e os prazos do banco são os mesmos do código", { skip }, () => {
   as(OWNER, `
     insert into public.journey_marks (journey_id, step_key, round, state) values
-      ('${J.B}', 'month_numbers', '2026-11', 'done'),
-      ('${J.B}', 'next_themes', '2026-11', 'done'),
+      ('${J.B}', 'all_scheduled', '2026-11', 'done'),
       ('${J.C}', 'ads_access', '2026-11-06', 'not_applicable'),
-      ('${J.E}', 'monthly_report', '2026-11', 'open');
+      ('${J.E}', 'monthly_report', '2026-12', 'open');
   `)
   for (const today of ["2026-11-09", "2026-11-20", "2026-12-02"]) {
     const code = fromCode(today)
@@ -308,17 +301,20 @@ test("as etapas que faltam e os prazos do banco são os mesmos do código", { sk
   }
 
   const nov9 = fromCode("2026-11-09")
-  // Alfa, Entrada: negócio ganho e responsável (automáticos) feitos; o contrato é a etapa atual.
-  assert.equal(nov9[J.A][0], "contract_signed@2026-11-04")
-  assert.ok(!nov9[J.A].some((step) => step.startsWith("deal_won") || step.startsWith("owner_defined")))
-  // Beta, Ongoing de novembro: a revisão do mês marca o relatório sozinha.
-  assert.ok(!nov9[J.B].some((step) => step.startsWith("monthly_report")))
-  assert.equal(nov9[J.B][0], "themes_approval@2026-11-07")
-  // Épsilon começou o ongoing no dia 5: o que vencia antes não conta; o relatório foi reaberto à mão.
+  // Alfa, Entrada: o portal já está liberado; falta o contrato e a fatura.
+  assert.deepEqual(nov9[J.A], ["contract_signed@2026-11-04", "first_payment@2026-11-05"])
+  // Beta, Ongoing de novembro: a revisão de outubro fecha o mês e a estratégia de dezembro já foi enviada, mas não aprovada.
+  assert.deepEqual(nov9[J.B], ["themes_approval@2026-11-07", "month_production@2026-11-12", "pieces_approval@2026-11-15"])
+  // Épsilon começou o ongoing no dia 5 (o que vencia antes não conta) e a estratégia de dezembro ainda é rascunho.
   assert.equal(nov9[J.E][0], "themes_approval@2026-11-07")
-  assert.ok(nov9[J.E].includes("monthly_report@2026-11-13"))
-  // Dezembro tem a reunião trimestral.
-  assert.ok(fromCode("2026-12-02")[J.B].includes("quarterly_meeting@2026-12-28"))
+  // Zeta, Onboarding: a estratégia aprovada marca as duas tarefas dela.
+  assert.equal(nov9[J.F][0], "briefing_released@2026-11-03")
+  assert.ok(!nov9[J.F].some((step) => /^(content_strategy|strategy_approved)@/.test(step)))
+  assert.ok(nov9[J.F].includes("first_post@2026-11-23"))
+  const dec2 = fromCode("2026-12-02")
+  // Dezembro tem a conversa do trimestre; reaberta à mão, a revisão de novembro não vale.
+  assert.ok(dec2[J.B].includes("quarterly_meeting@2026-12-28"))
+  assert.equal(dec2[J.E][0], "monthly_report@2026-12-03")
 })
 
 test("os avisos do job saem uma vez, para quem cuida do cliente", { skip }, () => {
@@ -329,15 +325,14 @@ test("os avisos do job saem uma vez, para quem cuida do cliente", { skip }, () =
       from public.notifications n join public.clients k on k.id = n.client_id
      where n.kind = 'journey_alert' order by k.name, n.title, n.user_id
   `).split("\n")
-  assert.deepEqual(notices, [
-    `Alfa|${OWNER}|Acessos e materiais|Social · sem chegar em 3 dias úteis (prazo 05/11): o onboarding atrasa junto`,
-    `Alfa|${OWNER}|Contrato assinado|Social · passou do prazo de 04/11 · com o cliente`,
+  assert.deepEqual(notices.sort(), [
+    `Alfa|${OWNER}|Assinar o contrato|Social · passou do prazo de 04/11 · com o cliente`,
     // Sem responsável, a equipe toda. O contrato (fim da recorrência: 31/12) ainda não está a 30 dias.
-    `Beta|${OWNER}|Cliente aprova os temas|Social · passou do prazo de 07/11 · com o cliente`,
-    `Beta|${TEAMMATE}|Cliente aprova os temas|Social · passou do prazo de 07/11 · com o cliente`,
-    `Épsilon|${TEAMMATE}|Cliente aprova os temas|Social · passou do prazo de 07/11 · com o cliente`,
-    // A jornada de tráfego criada no teste de cima: sem negócio ganho.
-    `Épsilon|${TEAMMATE}|Negócio ganho|Tráfego · passou do prazo de 08/11 · com a Boop`,
+    `Beta|${OWNER}|Aprovar a estratégia|Social · passou do prazo de 07/11 · com o cliente`,
+    `Beta|${TEAMMATE}|Aprovar a estratégia|Social · passou do prazo de 07/11 · com o cliente`,
+    `Zeta|${TEAMMATE}|Liberar o briefing|Social · passou do prazo de 03/11 · com a Boop`,
+    `Zeta|${TEAMMATE}|Mandar acessos e materiais|Social · sem chegar em 3 dias úteis (prazo 05/11): o onboarding atrasa junto`,
+    `Épsilon|${TEAMMATE}|Aprovar a estratégia|Social · passou do prazo de 07/11 · com o cliente`,
   ])
   assert.equal(psql(`select count(*) from private.journey_notices`), "5")
   assert.match(psql(`select link from public.notifications where client_id = '${A}' limit 1`), new RegExp(`^/clientes/${A}$`))

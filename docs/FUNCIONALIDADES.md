@@ -35,7 +35,8 @@ Para pedir um ajuste, cite a seção. Exemplo: "2.3: abrir Tarefas em Minhas".
 - **Visual:** minimalista, em cinzas neutros (preto no tema escuro): uma
   moldura arredondada com grade de pontos, cartões de vidro fosco e, no
   computador, um trilho de ícones só com as telas mais usadas (Hoje, Tarefas,
-  Conteúdo, Clientes, Calendário e Comunicações); as outras ficam no "Mais".
+  Onboarding, Briefing, Estratégia, Conteúdo, Ongoing, Studio, Clientes,
+  Calendário e Comunicações); as outras ficam no "Mais".
   O item ativo, o foco e o botão principal brilham no azul da Boop;
   etiquetas e filtros são pílulas. Os títulos usam Poppins, com uma palavra
   de destaque num letreiro de pontos (o nome na saudação do Hoje e do Início
@@ -1325,35 +1326,44 @@ animado de instalar (Android: ⋮ → Instalar e criar atalho → Instalar; iPho
 pede para ativar os avisos. "Agora não" não mostra de novo aquela etapa
 naquele aparelho, e tudo continua em Minha conta. No computador, não aparece.
 
-### 2.30 Jornada (`/jornada`) e a barra na ficha do cliente
+### 2.30 Onboarding (`/onboarding`) e Ongoing (`/ongoing`)
 
-- **Onde cada cliente está:** cada linha de serviço (Social media, Tráfego
-  pago) anda pelas fases Entrada, Onboarding, Ongoing e Renovação (ou Saída),
-  com as etapas do processo da Boop (SOCIAL 00 a 07).
-- **Tela Jornada:** quadro por fase ou lista, com o cliente, a linha, a etapa
-  atual, quem age (Boop ou cliente), há quantos dias está nela e o atraso em
-  vermelho. O que pede ação vem primeiro. Filtros por linha e por
-  responsável. Embaixo, os clientes fora da jornada, com "Iniciar".
-- **Mapa do processo** (`/jornada?ver=mapa`): o processo inteiro desenhado,
-  do contrato e do pagamento até o 1º post e o ciclo de todo mês. No alto, as
-  fases em fluxo (com quantos clientes estão em cada uma) e quanto tempo vai
-  do contrato ao 1º post; embaixo, a fase escolhida como linha do tempo:
-  cada etapa numa barra até o prazo (dias úteis da fase ou dia do mês), em
-  azul o que é da Boop e em cinza o que é do cliente, os portões em losango,
-  o que marca sozinho e os clientes parados em cada etapa (com o anel
-  vermelho se atrasados). Troca entre Social e Tráfego e, no Social, entre o
-  onboarding completo e o compacto.
-- **Barra na ficha do cliente:** a trilha de fases, a etapa atual, o que falta
-  e os botões **Feita**, **Não se aplica** (portão não pode) e **Reabrir**,
-  com quem marcou e quando. As etapas do briefing têm "Abrir briefing".
-  Menu: modo do onboarding (compacto para o Básico, completo para os outros),
-  fim do contrato e encerrar.
-- **Sozinho:** negócio ganho, 1ª fatura paga, responsável, acesso ao portal,
-  briefing liberado e enviado, imersão, Instagram conectado, 1º post e a
-  revisão do mês marcam as etapas. Ganhar um negócio no Comercial já começa a
-  jornada na Entrada.
-- **Avisos no sino:** etapa parada além do prazo, acessos e materiais sem
-  chegar em 3 dias úteis e 30 dias antes do fim do contrato.
+Duas telas para saber o que fazer com cada cliente. No alto, escolha um cliente
+ou veja todos.
+
+- **Onboarding, do contrato ao 1º post, em 5 passos:**
+  1. **Entrada:** contrato assinado, 1ª fatura paga e portal liberado.
+  2. **Briefing:** o cliente responde (por áudio, se quiser), manda acessos e
+     materiais, conecta o Instagram e conversa 1 hora com vocês.
+  3. **Persona e voz:** o estudo 360 (feito fora do app; aqui é só marcar), a
+     persona, a voz com a skill no Claude e a bio arrumada.
+  4. **Estratégia:** a do 1º mês, montada e aprovada na aba Estratégia.
+  5. **Primeiro mês:** posts produzidos, aprovados e programados.
+- **Ongoing, todo mês, em 4 passos:** fechar o mês anterior (dia 3), a
+  estratégia do seguinte aprovada (dia 7), os posts produzidos e aprovados (dia
+  15) e tudo programado (dia 18). No fim do trimestre entra mais um: rever a
+  persona e a voz com o cliente.
+- **Todos os clientes:** uma linha para cada um, com o passo, a tarefa atual,
+  com quem está (Boop ou cliente) e o prazo ou o atraso em vermelho. O que pede
+  ação vem primeiro. Embaixo, os clientes que ainda não começaram.
+- **Um cliente:** os passos empilhados, com o atual aberto. Toque no círculo
+  para marcar (de novo, para desmarcar), **Pular** no que não vale para ele e
+  **Abrir** para ir ao lugar certo, já no cliente. As que a fase depende
+  (contrato, fatura, estratégia aprovada, 1º post, mês programado) não pulam.
+- **Marca sozinho:** 1ª fatura paga, portal liberado, briefing liberado e
+  enviado, conversa feita, Instagram conectado, estratégia enviada e aprovada,
+  1º post no ar e a revisão do mês anterior. Terminou o passo, abre o próximo;
+  terminou o onboarding, o cliente passa para o Ongoing.
+- **Cliente novo:** ganhar o negócio no Comercial já começa o onboarding. Fora
+  isso, "Começar com um cliente" pergunta só se ele está entrando agora ou se
+  já posta com vocês (vai direto para o Ongoing).
+- **Tráfego pago** tem os seus passos (Preparar, Criativos e No ar) e aparece
+  como outra linha do mesmo cliente.
+- **Renovação:** 30 dias antes do fim do contrato aparece "Iniciar renovação";
+  depois, "Renovou" ou "Não vai renovar". No menu: fim do contrato e encerrar.
+- **Na ficha do cliente:** a mesma linha no topo; tocar leva aos passos.
+- **Avisos no sino:** tarefa além do prazo, acessos e materiais sem chegar em 3
+  dias úteis e 30 dias antes do fim do contrato.
 
 ### 2.31 Studio (`/studio`)
 
@@ -1388,6 +1398,12 @@ naquele aparelho, e tudo continua em Minha conta. No computador, não aparece.
   (React, tela dividida, podcast…) e às peças de cada modelo, com o motivo
   inteiro, formato, semana, data e situação. Arrasta com o mouse, tem zoom e o
   botão "Ver tudo"; no celular, vira uma coluna.
+- **Formato por etapa** (só a equipe vê): embaixo de cada etapa, o formato que
+  costuma render mais nela e o número para olhar. Reels em Descobrir (chega em
+  quem não segue), carrossel ou estático em Confiar (salvam e comentam) e
+  Stories ou estático em Chamar (respondem). Post novo já vem com o formato da
+  etapa, e a tela avisa, sem impedir, quando o formato rende mais em outra. É
+  referência de mercado, ainda não o número do cliente.
 - **Faixa de semanas e modelos:** em cima do quadro, a ideia de cada semana e
   os modelos do mês, com quantos posts cada um tem. Tocar numa semana ou num
   modelo acende só as peças dele; "Mostrar tudo" volta.

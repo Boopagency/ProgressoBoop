@@ -2436,8 +2436,9 @@ loading/vazio/erro e responsivo. Aprovada visualmente.
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`         | CONFIG | Vercel (todos os ambientes): chave pública do Web Push |
 | `VAPID_PRIVATE_KEY`                    | SECRET | Vercel (todos os ambientes), sensível: assina o Web Push |
 | `PUSH_WEBHOOK_SECRET`                  | SECRET | Vercel (todos os ambientes), sensível: o mesmo valor de `push_webhook_secret` no Vault |
-| `INSTAGRAM_APP_ID`                     | CONFIG | Vercel (todos os ambientes): "ID do app do Instagram" (Instagram → API com login do Instagram; não é o ID do app da Meta) |
-| `INSTAGRAM_APP_SECRET`                 | SECRET | Vercel (todos os ambientes), sensível: "chave secreta do app do Instagram"; também assina o `state` e confere o `signed_request` da Meta |
+| `INSTAGRAM_APP_ID`                     | CONFIG | Vercel (todos os ambientes): ID do app da Meta (Configurações do app → Básico) |
+| `INSTAGRAM_APP_SECRET`                 | SECRET | Vercel (todos os ambientes), sensível: chave secreta do app da Meta; também assina o `state` e confere o `signed_request` da Meta |
+| `INSTAGRAM_CONFIG_ID`                  | CONFIG | Vercel (todos os ambientes): "Identificação da configuração" do login unificado (`config_id`), de onde saem as permissões pedidas |
 | `INSTAGRAM_JOBS_SECRET`                | SECRET | Vercel (Production), sensível: o mesmo valor de `instagram_jobs_secret` no Vault (jobs e avisos da Meta) |
 | `HIGGSFIELD_API_KEY_ID` / `HIGGSFIELD_API_KEY_SECRET` | SECRET | Vercel, sensível: chave da API da Higgsfield (Studio) |
 | `GOOGLE_DRIVE_CLIENT_ID` / `GOOGLE_DRIVE_CLIENT_SECRET` / `GOOGLE_DRIVE_REFRESH_TOKEN` | SECRET | Vercel, sensível: cliente OAuth do Google e token de atualização (escopo `drive.file`) para salvar os vídeos do Studio |
@@ -2460,23 +2461,32 @@ loading/vazio/erro e responsivo. Aprovada visualmente.
 - **Instagram dos clientes (issue #89):** o OAuth começa em
   `/api/instagram/conectar` (equipe ou conta do cliente; `state` assinado
   com HMAC, amarrado à pessoa, ao cliente e a um cookie do navegador, vale
-  10 min) e volta em `/api/instagram/callback`, que troca o código pelo token
-  curto e depois pelo longo (60 dias), lê o `/me` (API v26.0), recusa conta
-  pessoal e grava por `save_instagram_account`. A tela lê
+  10 min), passa pelo **login unificado** da Meta
+  (`facebook.com/dialog/oauth` com `config_id`; apps novos não têm mais o
+  login do Instagram) e volta em `/api/instagram/callback`. A volta troca o
+  código pelo token (Graph API v27.0, `graph.facebook.com`), lê as
+  permissões e a validade no `/debug_token` e as contas liberadas em
+  `/me/assigned_instagram_accounts`, e grava por `save_instagram_account`. O
+  token é do portfólio empresarial do cliente e pode valer para várias
+  contas: fica a do `instagram_handle` do cliente, ou a única; várias sem o @
+  bater são recusadas (`pickAccount`), para não ligar o Instagram de outro
+  cliente. A Meta só libera conta profissional e não diz o tipo:
+  `account_type` grava sempre `business` e a tela não mostra. A tela lê
   `social_accounts` (sem token; equipe vê todas, cliente a própria); o token
   fica em `private.social_account_tokens`, que só funções `security definer`
   leem. O `pg_cron` (job `instagram-refresh-tokens`, todo dia às 06:17 de
   Brasília) chama `private.run_instagram_job`, que faz um POST (pg_net) para
   `/api/instagram/jobs` com o segredo do Vault (`instagram_jobs_url` e
-  `instagram_jobs_secret`); a rota pede os tokens que vencem em até 15 dias
-  (`instagram_tokens_to_refresh`), renova na Meta e devolve
-  (`instagram_token_refreshed` / `instagram_token_failed`), sempre com o
-  segredo. `instagram_account_token` entrega o token de um cliente aos
+  `instagram_jobs_secret`); a rota só marca os acessos vencidos
+  (`instagram_tokens_to_refresh`). O token não vence (o padrão da
+  configuração; grava 10 anos em `token_expires_at`); se a configuração usar
+  60 dias, a pessoa reconecta, porque a Meta só renova com
+  `business_management`, que o app não pede. `instagram_token_refreshed`
+  ficou sem uso. `instagram_account_token` entrega o token de um cliente aos
   próximos jobs (publicar, métricas). A URL de retorno sai da origem da
   requisição: cada endereço (produção e prévia) precisa estar cadastrado no
-  app da Meta. O app usa o "ID do app do Instagram" e a "chave secreta do
-  app do Instagram" (Instagram → API com login do Instagram), não o ID do
-  app da Meta. Os avisos da Meta chegam sem sessão em
+  app da Meta. O app usa o ID e a chave secreta do app da Meta. O portfólio
+  dono do app precisa ser outro que não o do cliente. Os avisos da Meta chegam sem sessão em
   `/api/instagram/deauthorize` (a pessoa tirou o app) e
   `/api/instagram/data-deletion` (pedido de exclusão): as rotas conferem o
   `signed_request` (HMAC-SHA256 com a chave secreta do app) e apagam as

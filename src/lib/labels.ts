@@ -17,7 +17,6 @@ import type {
   EventType,
   FinanceAccount,
   FinanceKind,
-  InstagramAccountType,
   LeadSource,
   MeetingStatus,
   MessageKind,
@@ -104,11 +103,6 @@ export const SOCIAL_ACCOUNT_STATUS_LABEL: Record<SocialAccountStatus, string> = 
   expired: "Conexão vencida",
 }
 
-export const INSTAGRAM_ACCOUNT_TYPE_LABEL: Record<InstagramAccountType, string> = {
-  business: "Conta Empresa",
-  media_creator: "Conta Criador de conteúdo",
-}
-
 /** Indicador do quadro e do calendário: post na fila do Instagram. */
 export const AUTO_PUBLISH_LABEL = "Publica sozinho no Instagram"
 
@@ -146,9 +140,9 @@ export const PUBLISH_STATUS_LABEL: Record<PublishStatus, string> = {
 
 /** Permissões pedidas à Meta, como aparecem no cartão do Instagram. */
 export const INSTAGRAM_SCOPE_LABEL: Record<string, string> = {
-  instagram_business_basic: "ler o perfil",
-  instagram_business_content_publish: "publicar",
-  instagram_business_manage_insights: "ver as métricas",
+  instagram_basic: "ler o perfil",
+  instagram_content_publish: "publicar",
+  instagram_manage_insights: "ver as métricas",
 }
 
 /** Métricas dos posts no Instagram (as colunas de content_post_metrics; `interactions` é a soma). */

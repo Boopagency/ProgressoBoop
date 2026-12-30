@@ -20,14 +20,16 @@ import { Button } from "@/components/ui/button"
 import { disconnectInstagram } from "@/features/instagram/actions"
 import type { InstagramCardData } from "@/features/instagram/queries"
 import { daysBetween, formatShortDate, toDateKey } from "@/lib/dates"
-import { INSTAGRAM_ACCOUNT_TYPE_LABEL, INSTAGRAM_SCOPE_LABEL, SOCIAL_ACCOUNT_STATUS_LABEL } from "@/lib/labels"
+import { INSTAGRAM_SCOPE_LABEL, SOCIAL_ACCOUNT_STATUS_LABEL } from "@/lib/labels"
 import type { DateKey } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-/** Os escopos pedidos à Meta (o mesmo que `INSTAGRAM_SCOPES`, que fica no servidor). */
+/** As permissões que o app usa; vêm da configuração do login no painel da Meta. */
 const REQUESTED_SCOPES = Object.keys(INSTAGRAM_SCOPE_LABEL)
-/** A partir de quantos dias para vencer o cartão chama a atenção (a renovação começa em 15). */
+/** A partir de quantos dias para vencer o cartão chama a atenção. */
 const EXPIRY_WARNING_DAYS = 10
+/** Acima disso o acesso não tem prazo (`NO_EXPIRY_SECONDS`): a Meta dá 60 dias ou nenhum vencimento. */
+const NO_EXPIRY_DAYS = 365
 
 /**
  * Cartão "Instagram" da página do cliente (equipe) e do Feed do portal:
@@ -72,6 +74,8 @@ export function InstagramCard({
   const expiresKey = account ? toDateKey(account.tokenExpiresAt) : null
   const daysLeft = expiresKey ? daysBetween(today, expiresKey) : null
   const expired = account ? account.status === "expired" || (daysLeft !== null && daysLeft < 0) : false
+  const expiring = !expired && daysLeft !== null && daysLeft <= EXPIRY_WARNING_DAYS
+  const noExpiry = !expired && daysLeft !== null && daysLeft > NO_EXPIRY_DAYS
   const missing = account ? REQUESTED_SCOPES.filter((scope) => !account.permissions.includes(scope)) : []
 
   return (
@@ -122,7 +126,7 @@ export function InstagramCard({
                 </a>
               </p>
               <p className="truncate text-xs text-muted-foreground">
-                {[account.displayName, INSTAGRAM_ACCOUNT_TYPE_LABEL[account.accountType]].filter(Boolean).join(" · ")}
+                {account.displayName ?? "Conta profissional"}
               </p>
             </div>
           </div>
@@ -135,31 +139,24 @@ export function InstagramCard({
               </dd>
             </div>
             <div className="flex gap-1">
-              <dt>{expired ? "Venceu em" : "Acesso vale até"}</dt>
-              <dd
-                className={cn(
-                  "tabular-nums",
-                  expired || (daysLeft !== null && daysLeft <= EXPIRY_WARNING_DAYS) ? "text-destructive" : "text-foreground"
-                )}
-              >
-                {expiresKey ? formatShortDate(expiresKey, today) : "—"}
-                {!expired && daysLeft !== null && daysLeft <= EXPIRY_WARNING_DAYS
+              <dt>{expired ? "Venceu em" : noExpiry ? "Acesso" : "Acesso vale até"}</dt>
+              <dd className={cn("tabular-nums", expired || expiring ? "text-destructive" : "text-foreground")}>
+                {noExpiry ? "sem prazo para vencer" : expiresKey ? formatShortDate(expiresKey, today) : "—"}
+                {expiring
                   ? ` (${daysLeft === 0 ? "hoje" : daysLeft === 1 ? "amanhã" : `em ${daysLeft} dias`})`
                   : null}
               </dd>
             </div>
           </dl>
 
-          {expired || account.status === "refresh_failed" ? (
+          {expired || expiring ? (
             <p className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs leading-5 text-destructive">
               <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
               {expired
                 ? `${SOCIAL_ACCOUNT_STATUS_LABEL.expired}: reconecte para voltar a publicar e ver as métricas.`
-                : `${SOCIAL_ACCOUNT_STATUS_LABEL.refresh_failed}: o app tenta de novo amanhã. Se continuar, reconecte.`}
+                : "O acesso está para vencer: reconecte para não parar de publicar nem de ver as métricas."}
             </p>
-          ) : (
-            <p className="text-xs leading-5 text-muted-foreground">O acesso é renovado sozinho antes de vencer.</p>
-          )}
+          ) : null}
 
           {missing.length > 0 ? (
             <p className="flex items-start gap-2 rounded-lg bg-muted px-3 py-2 text-xs leading-5 text-foreground">
@@ -193,8 +190,8 @@ export function InstagramCard({
         <div className="space-y-3 px-4 py-4">
           <p className="text-[13px] leading-5 text-muted-foreground">
             {audience === "client"
-              ? "Conecte o Instagram para a Boop publicar os posts aprovados no horário e acompanhar as métricas. Você entra pelo próprio Instagram, sem passar a senha."
-              : `Conecte a conta profissional do Instagram de ${clientName} para publicar no horário e acompanhar as métricas. A pessoa entra pelo Instagram, sem passar a senha.`}
+              ? "Conecte o Instagram para a Boop publicar os posts aprovados no horário e acompanhar as métricas. Você entra com o Instagram ou o Facebook na página da Meta, sem passar a senha."
+              : `Conecte a conta profissional do Instagram de ${clientName} para publicar no horário e acompanhar as métricas. O login é com o Instagram ou o Facebook, na página da Meta: a senha não passa por aqui.`}
           </p>
           <Button asChild size="sm" className="h-8 gap-1.5 text-xs">
             <a href={connectHref}>
@@ -203,7 +200,8 @@ export function InstagramCard({
             </a>
           </Button>
           <p className="text-xs leading-5 text-muted-foreground">
-            Precisa ser conta profissional (Empresa ou Criador de conteúdo).
+            Precisa ser conta profissional (Empresa ou Criador de conteúdo). A Meta pede também para escolher o portfólio
+            empresarial dono da conta.
           </p>
         </div>
       ) : (

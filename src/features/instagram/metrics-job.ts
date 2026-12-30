@@ -7,7 +7,7 @@ import {
   MEDIA_FIELDS,
   mediaKind,
   metricValues,
-  NOT_ENOUGH_VIEWERS_CODE,
+  notEnoughViewers,
   pickDue,
   type Checkpoint,
   type MetricsCandidate,
@@ -51,7 +51,7 @@ async function readOne(candidate: MetricsCandidate, token: string): Promise<Read
 
   let insights = await insightsFor(candidate.media_id, token, kind)
   // Uma métrica recusada derruba o pedido todo: tenta só as que valem para todos os tipos.
-  if (!insights.ok && !insights.network && !insights.invalidToken && insights.code !== NOT_ENOUGH_VIEWERS_CODE) {
+  if (!insights.ok && !insights.network && !insights.invalidToken && !notEnoughViewers(insights)) {
     insights = await mediaInsights(candidate.media_id, token, COMMON_METRICS)
   }
   if (!insights.ok && (insights.network || insights.invalidToken)) {
@@ -66,7 +66,7 @@ async function readOne(candidate: MetricsCandidate, token: string): Promise<Read
       mediaKind: kind,
       raw,
       error:
-        insights.code === NOT_ENOUGH_VIEWERS_CODE
+        notEnoughViewers(insights)
           ? "Menos de 5 visualizações: o Instagram não mostra as métricas."
           : `O Instagram não devolveu as métricas: ${insights.error}`,
     }

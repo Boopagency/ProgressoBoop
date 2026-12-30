@@ -13,6 +13,7 @@ import {
   metaErrorCode,
   metricValues,
   nextCollectionAt,
+  notEnoughViewers,
   parseAccountMedia,
   parseInsights,
   parseMediaFields,
@@ -147,6 +148,9 @@ test("lê as respostas da Meta", () => {
 
   assert.equal(metaErrorCode({ error: { code: 10, message: "(#10) Not enough viewers" } }), 10)
   assert.equal(metaErrorCode(null), null)
+  assert.equal(notEnoughViewers({ code: 10, error: "(#10) Not enough viewers for the media to show insights" }), true)
+  // O mesmo código, mas é permissão que falta: não pode virar "menos de 5 visualizações".
+  assert.equal(notEnoughViewers({ code: 10, error: "(#10) App is missing the `instagram_manage_insights` permission" }), false)
 })
 
 test("publicações da conta para ligar", () => {

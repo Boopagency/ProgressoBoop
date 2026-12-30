@@ -1,23 +1,14 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto"
 
 /*
- * Regras puras da conexão com o Instagram ("API do Instagram com login do
- * Instagram", Meta). Sem React e sem banco; só no servidor (node:crypto).
+ * Regras puras da conexão com o Instagram ("API do Instagram com login
+ * unificado", Meta). Sem React e sem banco; só no servidor (node:crypto).
  * Teste: `node --test src/features/instagram/logic.test.mjs`.
  */
 
-export const INSTAGRAM_API_VERSION = "v26.0"
-export const INSTAGRAM_AUTHORIZE_URL = "https://www.instagram.com/oauth/authorize"
-export const INSTAGRAM_TOKEN_URL = "https://api.instagram.com/oauth/access_token"
-export const INSTAGRAM_GRAPH_URL = "https://graph.instagram.com"
-
-/** Pedidos de uma vez, para o cliente autorizar uma vez só: leitura, publicação e métricas. */
-export const INSTAGRAM_SCOPES = [
-  "instagram_business_basic",
-  "instagram_business_content_publish",
-  "instagram_business_manage_insights",
-] as const
-export type InstagramScope = (typeof INSTAGRAM_SCOPES)[number]
+export const META_API_VERSION = "v27.0"
+export const META_LOGIN_URL = "https://www.facebook.com/dialog/oauth"
+export const META_GRAPH_URL = "https://graph.facebook.com"
 
 /** Caminhos das rotas do OAuth (a URL de retorno é cadastrada no app da Meta). */
 export const CONNECT_PATH = "/api/instagram/conectar"
@@ -114,97 +105,102 @@ export function sameText(given: string, expected: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
-/** Endereço da tela de autorização do Instagram. */
-export function authorizeUrl({ appId, redirectUri, state }: { appId: string; redirectUri: string; state: string }): string {
-  const url = new URL(INSTAGRAM_AUTHORIZE_URL)
-  url.searchParams.set("client_id", appId)
-  url.searchParams.set("redirect_uri", redirectUri)
+/**
+ * Endereço da tela de login da Meta (Instagram ou Facebook), como a "URL de
+ * login" do painel. As permissões vêm da configuração (`config_id`), não da
+ * URL. `prompt=login` mostra sempre as duas opções: sem ele, quem já está no
+ * Facebook segue com aquela conta.
+ */
+export function authorizeUrl(input: { appId: string; configId: string; redirectUri: string; state: string }): string {
+  const url = new URL(META_LOGIN_URL)
+  url.searchParams.set("client_id", input.appId)
+  url.searchParams.set("config_id", input.configId)
+  url.searchParams.set("redirect_uri", input.redirectUri)
   url.searchParams.set("response_type", "code")
-  url.searchParams.set("scope", INSTAGRAM_SCOPES.join(","))
-  url.searchParams.set("state", state)
+  url.searchParams.set("override_default_response_type", "true")
+  url.searchParams.set("display", "popup")
+  url.searchParams.set("prompt", "login")
+  url.searchParams.set("state", input.state)
   return url.toString()
 }
 
-/** O código volta às vezes com `#_` no fim, que não faz parte dele. */
-export function cleanCode(code: string): string {
-  return code.replace(/#_$/, "")
+/**
+ * Validade gravada quando o token não vence (o padrão da configuração).
+ * ponytail: 10 anos no lugar de "sem prazo", porque a coluna
+ * `token_expires_at` é obrigatória; se um dia importar, vira coluna nula.
+ */
+export const NO_EXPIRY_SECONDS = 10 * 365 * 24 * 60 * 60
+
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+const asId = (value: unknown) => (typeof value === "number" || typeof value === "string" ? String(value).slice(0, 64) : "")
+
+/** Resposta da troca do código: só o token. A validade e as permissões vêm do debug_token. */
+export function parseAccessToken(json: unknown): string | null {
+  const token = asRecord(json)?.access_token
+  return typeof token === "string" && token ? token : null
 }
 
-/** Conta profissional (Empresa ou Criador) no formato do banco; conta pessoal dá null. */
-export function professionalAccountType(value: unknown): "business" | "media_creator" | null {
-  if (typeof value !== "string") return null
-  const normalized = value.trim().toLowerCase()
-  return normalized === "business" || normalized === "media_creator" ? normalized : null
-}
-
-/** Permissões autorizadas: a Meta manda texto separado por vírgula ou lista. */
-export function parsePermissions(value: unknown): string[] {
-  const list = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : []
-  return [...new Set(list.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean))].slice(0, 20)
-}
-
-/** Escopos que pedimos e a pessoa desmarcou na tela da Meta. */
-export function missingScopes(permissions: readonly string[]): InstagramScope[] {
-  return INSTAGRAM_SCOPES.filter((scope) => !permissions.includes(scope))
-}
-
-export interface ShortToken {
-  accessToken: string
-  userId: string
+export interface TokenInfo {
+  /** Id do usuário do sistema no app, o dono do token. */
+  userId: string | null
+  /** Segundos até vencer (NO_EXPIRY_SECONDS quando não vence). */
+  expiresIn: number
   permissions: string[]
 }
 
-/** Resposta da troca do código. A documentação mostra `{ data: [...] }`; na prática vem solta. */
-export function parseShortToken(json: unknown): ShortToken | null {
-  if (!json || typeof json !== "object") return null
-  const data = (json as { data?: unknown }).data
-  const row = (Array.isArray(data) ? data[0] : json) as Record<string, unknown> | undefined
-  if (!row || typeof row.access_token !== "string" || !row.access_token) return null
-  const userId = typeof row.user_id === "number" || typeof row.user_id === "string" ? String(row.user_id) : ""
-  return { accessToken: row.access_token, userId, permissions: parsePermissions(row.permissions) }
+/** Resposta do /debug_token: token deste app e válido, com permissões e validade (`expires_at` 0 = não vence). */
+export function parseTokenInfo(json: unknown, appId: string, now: number): TokenInfo | null {
+  const data = asRecord(asRecord(json)?.data)
+  if (!data || data.is_valid !== true || asId(data.app_id) !== appId) return null
+  const expiresAt = typeof data.expires_at === "number" ? data.expires_at : 0
+  const expiresIn = expiresAt === 0 ? NO_EXPIRY_SECONDS : Math.floor(expiresAt - now / 1000)
+  if (expiresIn <= 0) return null
+  const scopes = Array.isArray(data.scopes) ? data.scopes.filter((scope): scope is string => typeof scope === "string") : []
+  return { userId: asId(data.user_id) || null, expiresIn, permissions: [...new Set(scopes)].slice(0, 20) }
 }
 
-export interface LongToken {
-  accessToken: string
-  expiresIn: number
-}
-
-/** Token longo (troca ou renovação): `access_token` e `expires_in` em segundos. */
-export function parseLongToken(json: unknown): LongToken | null {
-  if (!json || typeof json !== "object") return null
-  const { access_token, expires_in } = json as Record<string, unknown>
-  if (typeof access_token !== "string" || !access_token) return null
-  if (typeof expires_in !== "number" || !Number.isFinite(expires_in) || expires_in <= 0) return null
-  return { accessToken: access_token, expiresIn: Math.floor(expires_in) }
-}
-
-export interface InstagramProfile {
-  /** Id da conta profissional (`user_id`), usado para publicar. */
-  userId: string
-  /** Id da pessoa no app (`id`), o que vem no `signed_request` da Meta. */
-  appUserId: string | null
+export interface SharedAccount {
+  /** Id da conta profissional, usado para publicar e ler as métricas. */
+  id: string
   username: string
+}
+
+/** Contas do Instagram que a pessoa liberou para o app (/me/assigned_instagram_accounts). */
+export function parseSharedAccounts(json: unknown): SharedAccount[] | null {
+  const data = asRecord(json)?.data
+  if (!Array.isArray(data)) return null
+  return data.flatMap((item) => {
+    const row = asRecord(item)
+    const id = asId(row?.id)
+    const username = typeof row?.username === "string" ? row.username.trim() : ""
+    return id && /^[A-Za-z0-9._]{1,30}$/.test(username) ? [{ id, username }] : []
+  })
+}
+
+/**
+ * Qual das contas liberadas é a deste cliente: a do @ cadastrado, ou a única.
+ * Várias sem o @ bater é ambíguo: não adivinha, para não publicar os posts de
+ * um cliente no Instagram de outro.
+ */
+export function pickAccount(accounts: readonly SharedAccount[], handle: string | null): SharedAccount | "sem-conta" | "varias" {
+  const wanted = handle?.trim().replace(/^@/, "").toLowerCase()
+  const match = wanted ? accounts.find((account) => account.username.toLowerCase() === wanted) : undefined
+  return match ?? (accounts.length > 1 ? "varias" : (accounts[0] ?? "sem-conta"))
+}
+
+export interface AccountDetails {
   name: string | null
-  accountType: "business" | "media_creator" | null
   pictureUrl: string | null
 }
 
-/** O /me da conta: id profissional, @, nome, tipo e foto. */
-export function parseProfile(json: unknown): InstagramProfile | null {
-  if (!json || typeof json !== "object") return null
-  const row = json as Record<string, unknown>
-  const asId = (value: unknown) => (typeof value === "number" || typeof value === "string" ? String(value).slice(0, 64) : "")
-  const userId = asId(row.user_id ?? row.id)
-  const appUserId = asId(row.id) || null
-  const username = typeof row.username === "string" ? row.username.trim() : ""
-  if (!userId || !/^[A-Za-z0-9._]{1,30}$/.test(username)) return null
+/** Nome e foto da conta (GET /{ig-user-id}). */
+export function parseAccountDetails(json: unknown): AccountDetails | null {
+  const row = asRecord(json)
+  if (!row) return null
   const picture = typeof row.profile_picture_url === "string" && row.profile_picture_url.startsWith("https://") ? row.profile_picture_url : null
   return {
-    userId,
-    appUserId,
-    username,
     name: typeof row.name === "string" && row.name.trim() ? row.name.trim().slice(0, 120) : null,
-    accountType: professionalAccountType(row.account_type),
     pictureUrl: picture && picture.length <= 2000 ? picture : null,
   }
 }
@@ -283,7 +279,8 @@ export function metaErrorMessage(json: unknown, status: number): string {
 export const CONNECT_NOTICES = [
   "conectado",
   "cancelado",
-  "pessoal",
+  "sem-conta",
+  "varias",
   "expirou",
   "sem-acesso",
   "nao-configurado",
@@ -293,10 +290,14 @@ export type ConnectNotice = (typeof CONNECT_NOTICES)[number]
 
 const NOTICE_TEXT: Record<ConnectNotice, { tone: "success" | "error"; text: string }> = {
   conectado: { tone: "success", text: "Instagram conectado." },
-  cancelado: { tone: "error", text: "A conexão foi cancelada na tela do Instagram. Nada mudou." },
-  pessoal: {
+  cancelado: { tone: "error", text: "A conexão foi cancelada na tela da Meta. Nada mudou." },
+  "sem-conta": {
     tone: "error",
-    text: "Essa é uma conta pessoal. Mude para conta profissional (Empresa ou Criador de conteúdo) no app do Instagram, em Configurações → Tipo de conta, e conecte de novo.",
+    text: "Nenhuma conta do Instagram foi liberada. Confira se ela é profissional (Empresa ou Criador de conteúdo) e se está no portfólio empresarial escolhido, e conecte de novo.",
+  },
+  varias: {
+    tone: "error",
+    text: "Mais de uma conta do Instagram foi liberada e nenhuma tem o @ deste cliente. Preencha o @ no perfil do feed do cliente, ou libere só a conta dele, e conecte de novo.",
   },
   expirou: { tone: "error", text: "A conexão demorou demais ou foi aberta em outro navegador. Tente de novo." },
   "sem-acesso": { tone: "error", text: "Você não tem acesso a esse cliente." },

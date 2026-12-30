@@ -20,7 +20,7 @@ import { isUuid } from "@/lib/utils"
  * "Conectar Instagram" (cartão do cliente e do portal): confere quem é
  * (equipe, ou conta daquele cliente), monta o `state` assinado e amarrado à
  * pessoa e ao cliente, guarda o nonce num cookie deste navegador e manda para
- * a tela de autorização do Instagram. A URL de retorno sai da origem da
+ * a tela de login da Meta. A URL de retorno sai da origem da
  * requisição (produção ou prévia), e precisa estar cadastrada no app da Meta.
  */
 export async function GET(request: NextRequest) {
@@ -46,12 +46,12 @@ export async function GET(request: NextRequest) {
     stateKey(app.appSecret)
   )
   const response = NextResponse.redirect(
-    authorizeUrl({ appId: app.appId, redirectUri: `${request.nextUrl.origin}${CALLBACK_PATH}`, state })
+    authorizeUrl({ appId: app.appId, configId: app.configId, redirectUri: `${request.nextUrl.origin}${CALLBACK_PATH}`, state })
   )
   response.cookies.set(STATE_COOKIE, nonce, {
     httpOnly: true,
     secure: request.nextUrl.protocol === "https:",
-    // Lax: o cookie volta no redirecionamento do Instagram (navegação de topo).
+    // Lax: o cookie volta no redirecionamento da Meta (navegação de topo).
     sameSite: "lax",
     path: "/api/instagram",
     maxAge: STATE_TTL_MS / 1000,

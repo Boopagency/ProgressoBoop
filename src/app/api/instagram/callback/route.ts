@@ -4,7 +4,7 @@ import { getSessionUser } from "@/features/auth/session"
 import { instagramApp } from "@/features/instagram/config"
 import {
   CALLBACK_PATH,
-  cleanCode,
+  pickAccount,
   returnPath,
   sameText,
   STATE_COOKIE,
@@ -12,7 +12,7 @@ import {
   verifyState,
   type ConnectNotice,
 } from "@/features/instagram/logic"
-import { exchangeCode, exchangeLongToken, fetchProfile } from "@/features/instagram/meta"
+import { accountDetails, exchangeCode, sharedAccounts, tokenInfo } from "@/features/instagram/meta"
 import { getPortalUser } from "@/features/portal/session"
 import { createClient } from "@/lib/supabase/server"
 import { isUuid } from "@/lib/utils"
@@ -20,8 +20,8 @@ import { isUuid } from "@/lib/utils"
 /**
  * Volta do OAuth do Instagram. Confere o `state` (assinatura, validade, o
  * nonce do cookie deste navegador) e que quem voltou é quem começou e ainda é
- * da equipe ou do cliente. Troca o código pelo token curto e depois pelo
- * longo, lê o perfil, recusa conta pessoal e grava pelo banco
+ * da equipe ou do cliente. Troca o código pelo token, lê as permissões, a
+ * validade e as contas liberadas, escolhe a deste cliente e grava pelo banco
  * (`save_instagram_account`, com a sessão). O token não vai para o navegador
  * nem para log.
  */
@@ -58,48 +58,63 @@ export async function GET(request: NextRequest) {
 
   if (params.get("error")) return back("cancelado")
   const code = params.get("code")
-  if (!code) return back("erro")
+  if (!code) {
+    console.error(`[instagram] volta sem código: ${(params.get("error_message") ?? "sem motivo").slice(0, 300)}`)
+    return back("erro")
+  }
 
-  const short = await exchangeCode({
+  const exchanged = await exchangeCode({
     appId: app.appId,
     appSecret: app.appSecret,
     redirectUri: `${request.nextUrl.origin}${CALLBACK_PATH}`,
-    code: cleanCode(code),
+    code,
   })
-  if (!short.ok) {
-    console.error(`[instagram] troca do código: ${short.error}`)
+  if (!exchanged.ok) {
+    console.error(`[instagram] troca do código: ${exchanged.error}`)
     return back("erro")
   }
-
-  const long = await exchangeLongToken({ appSecret: app.appSecret, shortToken: short.value.accessToken })
-  if (!long.ok) {
-    console.error(`[instagram] token longo: ${long.error}`)
-    return back("erro")
-  }
-
-  const profile = await fetchProfile(long.value.accessToken)
-  if (!profile.ok) {
-    console.error(`[instagram] perfil: ${profile.error}`)
-    return back("erro")
-  }
-  if (!profile.value.accountType) return back("pessoal")
+  const token = exchanged.value
 
   const supabase = await createClient()
+  const [info, accounts, handle] = await Promise.all([
+    tokenInfo({ appId: app.appId, appSecret: app.appSecret, token }),
+    sharedAccounts(token),
+    team
+      ? supabase.from("clients").select("instagram_handle").eq("id", payload.clientId).maybeSingle()
+      : supabase.rpc("portal_client_profile", { target_client: payload.clientId }).maybeSingle(),
+  ])
+  if (!info.ok) {
+    console.error(`[instagram] validade do token: ${info.error}`)
+    return back("erro")
+  }
+  if (!accounts.ok) {
+    console.error(`[instagram] contas liberadas: ${accounts.error}`)
+    return back("erro")
+  }
+  if (handle.error) console.error(`[instagram] @ do cliente: ${handle.error.message}`)
+
+  const account = pickAccount(accounts.value, handle.data?.instagram_handle ?? null)
+  if (typeof account === "string") return back(account)
+
+  // Nome e foto são só detalhe: sem eles, o cartão mostra o @ e a inicial.
+  const details = await accountDetails(account.id, token)
+  if (!details.ok) console.error(`[instagram] nome e foto: ${details.error}`)
+
   const { error } = await supabase.rpc("save_instagram_account", {
     p_client_id: payload.clientId,
-    p_external_user_id: profile.value.userId,
-    p_app_user_id: profile.value.appUserId ?? short.value.userId,
-    p_username: profile.value.username,
-    p_display_name: profile.value.name ?? "",
-    p_profile_picture_url: profile.value.pictureUrl ?? "",
-    p_account_type: profile.value.accountType,
-    p_permissions: short.value.permissions,
-    p_access_token: long.value.accessToken,
-    p_expires_in: long.value.expiresIn,
+    p_external_user_id: account.id,
+    p_app_user_id: info.value.userId ?? "",
+    p_username: account.username,
+    p_display_name: details.ok ? (details.value.name ?? "") : "",
+    p_profile_picture_url: details.ok ? (details.value.pictureUrl ?? "") : "",
+    // A Meta só libera conta profissional e não diz aqui se é Empresa ou Criador; a tela não mostra o tipo.
+    p_account_type: "business",
+    p_permissions: info.value.permissions,
+    p_access_token: token,
+    p_expires_in: info.value.expiresIn,
   })
   if (error) {
     console.error(`[instagram] gravar: ${error.code ?? "?"}: ${error.message}`)
-    if (error.message === "personal_account") return back("pessoal")
     if (error.code === "42501") return back("sem-acesso")
     return back("erro")
   }

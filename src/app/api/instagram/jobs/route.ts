@@ -2,7 +2,6 @@ import { after } from "next/server"
 
 import { instagramJobsSecret } from "@/features/instagram/config"
 import { sameText } from "@/features/instagram/logic"
-import { refreshLongToken } from "@/features/instagram/meta"
 import { collectMetrics } from "@/features/instagram/metrics-job"
 import { publishDue } from "@/features/instagram/publish-job"
 import { createClient, type SupabaseServerClient } from "@/lib/supabase/server"
@@ -14,8 +13,8 @@ import { createClient, type SupabaseServerClient } from "@/lib/supabase/server"
  * funções do banco conferem de novo. Responde na hora e trabalha depois
  * (`after`), para o pg_net não esperar.
  *
- * `refresh_tokens` (todo dia) renova os tokens longos que vencem em até 15
- * dias; `publish_due` (a cada 5 minutos) publica os posts que venceram
+ * `refresh_tokens` (todo dia) marca as contas com o acesso vencido;
+ * `publish_due` (a cada 5 minutos) publica os posts que venceram
  * (publish-job.ts); `collect_metrics` (de hora em hora) lê as métricas dos
  * posts publicados (metrics-job.ts).
  */
@@ -25,33 +24,14 @@ export const maxDuration = 60
 const JOBS = ["refresh_tokens", "publish_due", "collect_metrics"] as const
 type Job = (typeof JOBS)[number]
 
-async function refreshTokens(supabase: SupabaseServerClient, secret: string) {
-  const { data, error } = await supabase.rpc("instagram_tokens_to_refresh", { p_secret: secret })
-  if (error) {
-    console.error(`[instagram] tokens a renovar: ${error.message}`)
-    return
-  }
-  let refreshed = 0
-  for (const row of data) {
-    const result = await refreshLongToken(row.access_token)
-    const { error: saveError } = result.ok
-      ? await supabase.rpc("instagram_token_refreshed", {
-          p_secret: secret,
-          p_account_id: row.account_id,
-          p_access_token: result.value.accessToken,
-          p_expires_in: result.value.expiresIn,
-        })
-      : await supabase.rpc("instagram_token_failed", {
-          p_secret: secret,
-          p_account_id: row.account_id,
-          p_error: result.error,
-          p_expired: result.invalidToken,
-        })
-    if (saveError) console.error(`[instagram] renovação ${row.account_id}: ${saveError.message}`)
-    else if (result.ok) refreshed++
-    else console.error(`[instagram] renovação ${row.account_id}: ${result.error}`)
-  }
-  console.info(`[instagram] tokens renovados: ${refreshed} de ${data.length}`)
+/**
+ * O token do login unificado não vence (o padrão da configuração) e, quando
+ * vence, a Meta só renova com a permissão business_management, que não
+ * pedimos: a pessoa reconecta. `instagram_tokens_to_refresh` marca os vencidos.
+ */
+async function markExpired(supabase: SupabaseServerClient, secret: string) {
+  const { error } = await supabase.rpc("instagram_tokens_to_refresh", { p_secret: secret })
+  if (error) console.error(`[instagram] acessos vencidos: ${error.message}`)
 }
 
 export async function POST(request: Request) {
@@ -73,7 +53,7 @@ export async function POST(request: Request) {
       ? publishDue(supabase, secret, deadline)
       : job === "collect_metrics"
         ? collectMetrics(supabase, secret, deadline)
-        : refreshTokens(supabase, secret)
+        : markExpired(supabase, secret)
   )
 
   return Response.json({ accepted: job }, { status: 202, headers: { "Cache-Control": "no-store" } })

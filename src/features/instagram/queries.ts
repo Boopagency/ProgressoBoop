@@ -5,14 +5,13 @@ import { instagramApp } from "@/features/instagram/config"
 import { requirePortalUser } from "@/features/portal/session"
 import { loadError } from "@/lib/supabase/errors"
 import { createClient } from "@/lib/supabase/server"
-import type { InstagramAccountType, SocialAccountStatus, Timestamp } from "@/lib/types"
+import type { SocialAccountStatus, Timestamp } from "@/lib/types"
 
 /** Conta do Instagram conectada a um cliente, sem o token (que nunca sai do banco). */
 export interface InstagramAccount {
   username: string
   displayName: string | null
   pictureUrl: string | null
-  accountType: InstagramAccountType
   permissions: string[]
   status: SocialAccountStatus
   tokenExpiresAt: Timestamp
@@ -31,7 +30,7 @@ async function loadAccount(clientId: string): Promise<InstagramAccount | null> {
   const { data, error } = await supabase
     .from("social_accounts")
     .select(
-      "username, display_name, profile_picture_url, account_type, permissions, status, token_expires_at, connected_at, connected_by_name"
+      "username, display_name, profile_picture_url, permissions, status, token_expires_at, connected_at, connected_by_name"
     )
     .eq("client_id", clientId)
     .eq("network", "instagram")
@@ -42,7 +41,6 @@ async function loadAccount(clientId: string): Promise<InstagramAccount | null> {
     username: data.username,
     displayName: data.display_name,
     pictureUrl: data.profile_picture_url,
-    accountType: data.account_type as InstagramAccountType,
     permissions: data.permissions,
     status: data.status as SocialAccountStatus,
     tokenExpiresAt: data.token_expires_at,

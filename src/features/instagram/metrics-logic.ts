@@ -2,7 +2,7 @@ import type { ContentFormat } from "@/lib/types"
 
 /*
  * Regras puras das métricas dos posts no Instagram (PR 3/3 da issue #89),
- * conforme a documentação da Meta (API do Instagram com login do Instagram):
+ * conforme a documentação da Meta (API do Instagram):
  * campos em GET /{ig-media-id}, métricas em GET /{ig-media-id}/insights
  * (período sempre `lifetime`) e a lista em GET /{ig-user-id}/media.
  *
@@ -265,8 +265,13 @@ export function metaErrorCode(json: unknown): number | null {
   return typeof code === "number" ? code : null
 }
 
-/** Story com menos de 5 visualizações: a Meta responde com o erro 10. */
-export const NOT_ENOUGH_VIEWERS_CODE = 10
+/**
+ * Story com menos de 5 visualizações: erro 10, "Not enough viewers…". O mesmo
+ * código também quer dizer permissão que falta, por isso confere a mensagem.
+ */
+export function notEnoughViewers(error: { code?: number | null; error: string }): boolean {
+  return error.code === 10 && /viewers/i.test(error.error)
+}
 
 /** Publicação da conta, para ligar a um post (GET /{ig-user-id}/media). */
 export interface AccountMedia {
@@ -279,7 +284,7 @@ export interface AccountMedia {
   timestamp: string | null
 }
 
-/** Campos da lista. `caption` pode não vir com o login do Instagram: o app pede de novo sem ela. */
+/** Campos da lista. Se a Meta recusa a `caption`, o app pede de novo sem ela. */
 export const ACCOUNT_MEDIA_FIELDS = "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp"
 export const ACCOUNT_MEDIA_FIELDS_NO_CAPTION = "id,media_type,media_url,thumbnail_url,permalink,timestamp"
 /** Quantas publicações recentes mostrar para escolher. */

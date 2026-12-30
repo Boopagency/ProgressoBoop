@@ -188,7 +188,7 @@ export async function publishDue(supabase: SupabaseServerClient, secret: string,
             final: true,
           })
         )
-        // Token recusado pela Meta: a conta fica "vencida" até reconectar (como na renovação).
+        // Token recusado pela Meta: a conta fica "vencida" até reconectar.
         if (outcome.kind === "failed" && outcome.invalidToken) {
           const { error: accountError } = await supabase.rpc("instagram_token_failed", {
             p_secret: secret,

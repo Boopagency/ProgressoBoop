@@ -1,17 +1,17 @@
 import "server-only"
 
 import {
-  INSTAGRAM_API_VERSION,
-  INSTAGRAM_GRAPH_URL,
-  INSTAGRAM_TOKEN_URL,
   isInvalidTokenError,
+  META_API_VERSION,
+  META_GRAPH_URL,
   metaErrorMessage,
-  parseLongToken,
-  parseProfile,
-  parseShortToken,
-  type InstagramProfile,
-  type LongToken,
-  type ShortToken,
+  parseAccessToken,
+  parseAccountDetails,
+  parseSharedAccounts,
+  parseTokenInfo,
+  type AccountDetails,
+  type SharedAccount,
+  type TokenInfo,
 } from "@/features/instagram/logic"
 import {
   INSIGHT_METRICS,
@@ -64,55 +64,48 @@ async function call<T>(input: string, init: RequestInit, parse: (json: unknown) 
   }
 }
 
-/** Troca o código do OAuth pelo token curto (1 hora). */
+function graphUrl(path: string): string {
+  return `${META_GRAPH_URL}/${META_API_VERSION}/${path}`
+}
+
+/** Troca o código do OAuth pelo token do portfólio do cliente (não vence, pelo padrão da configuração). */
 export function exchangeCode(input: {
   appId: string
   appSecret: string
   redirectUri: string
   code: string
-}): Promise<MetaResult<ShortToken>> {
-  const body = new URLSearchParams({
-    client_id: input.appId,
-    client_secret: input.appSecret,
-    grant_type: "authorization_code",
-    redirect_uri: input.redirectUri,
-    code: input.code,
-  })
-  return call(INSTAGRAM_TOKEN_URL, { method: "POST", body }, parseShortToken)
-}
-
-/** Troca o token curto pelo longo (60 dias). */
-export function exchangeLongToken(input: { appSecret: string; shortToken: string }): Promise<MetaResult<LongToken>> {
-  const url = new URL(`${INSTAGRAM_GRAPH_URL}/access_token`)
-  url.searchParams.set("grant_type", "ig_exchange_token")
+}): Promise<MetaResult<string>> {
+  const url = new URL(graphUrl("oauth/access_token"))
+  url.searchParams.set("client_id", input.appId)
   url.searchParams.set("client_secret", input.appSecret)
-  url.searchParams.set("access_token", input.shortToken)
-  return call(url.toString(), { method: "GET" }, parseLongToken)
+  url.searchParams.set("redirect_uri", input.redirectUri)
+  url.searchParams.set("code", input.code)
+  return call(url.toString(), { method: "GET" }, parseAccessToken)
 }
 
-/** Renova o token longo (precisa ter mais de 24 h e ainda valer): mais 60 dias. */
-export function refreshLongToken(token: string): Promise<MetaResult<LongToken>> {
-  const url = new URL(`${INSTAGRAM_GRAPH_URL}/refresh_access_token`)
-  url.searchParams.set("grant_type", "ig_refresh_token")
-  url.searchParams.set("access_token", token)
-  return call(url.toString(), { method: "GET" }, parseLongToken)
+/** Permissões e validade do token (/debug_token, com o token do próprio app). */
+export function tokenInfo(input: { appId: string; appSecret: string; token: string }): Promise<MetaResult<TokenInfo>> {
+  const url = new URL(graphUrl("debug_token"))
+  url.searchParams.set("input_token", input.token)
+  url.searchParams.set("access_token", `${input.appId}|${input.appSecret}`)
+  return call(url.toString(), { method: "GET" }, (json) => parseTokenInfo(json, input.appId, Date.now()))
 }
 
-/** O perfil da conta conectada: id profissional, @, nome, tipo e foto. */
-export function fetchProfile(token: string): Promise<MetaResult<InstagramProfile>> {
-  const url = new URL(`${INSTAGRAM_GRAPH_URL}/${INSTAGRAM_API_VERSION}/me`)
-  url.searchParams.set("fields", "user_id,username,name,account_type,profile_picture_url")
-  url.searchParams.set("access_token", token)
-  return call(url.toString(), { method: "GET" }, parseProfile)
+/** As contas do Instagram que a pessoa liberou para o app. */
+export function sharedAccounts(token: string): Promise<MetaResult<SharedAccount[]>> {
+  const url = new URL(getUrl("me/assigned_instagram_accounts", token, "id,username"))
+  url.searchParams.set("limit", "100")
+  return call(url.toString(), { method: "GET" }, parseSharedAccounts)
+}
+
+/** Nome e foto de uma conta. */
+export function accountDetails(userId: string, token: string): Promise<MetaResult<AccountDetails>> {
+  return call(getUrl(userId, token, "name,profile_picture_url"), { method: "GET" }, parseAccountDetails)
 }
 
 /* ------------------------------------------------------------------ */
-/* Publicação (Content Publishing, API do Instagram com login do Instagram) */
+/* Publicação (Content Publishing)                                      */
 /* ------------------------------------------------------------------ */
-
-function graphUrl(path: string): string {
-  return `${INSTAGRAM_GRAPH_URL}/${INSTAGRAM_API_VERSION}/${path}`
-}
 
 /** POST como nos exemplos da Meta: JSON e o token no cabeçalho `Authorization: Bearer`. */
 function postJson(token: string, body: Record<string, string>): RequestInit {
@@ -123,7 +116,7 @@ function postJson(token: string, body: Record<string, string>): RequestInit {
   }
 }
 
-/** GET com os campos pedidos e o token, como em fetchProfile. */
+/** GET com os campos pedidos e o token. */
 function getUrl(path: string, token: string, fields: string): string {
   const url = new URL(graphUrl(path))
   url.searchParams.set("fields", fields)

@@ -78,7 +78,6 @@ export type ContentFormat = "reels" | "carousel" | "static" | "stories" | "video
 export type ContentNetwork = "instagram" | "tiktok" | "linkedin"
 /** Conta de rede social conectada (por enquanto só o Instagram). */
 export type SocialAccountStatus = "connected" | "refresh_failed" | "expired"
-export type InstagramAccountType = "business" | "media_creator"
 /** Publicação automática no Instagram: na fila, publicando, publicado ou falhou. */
 export type PublishStatus = "queued" | "publishing" | "published" | "failed"
 /** Conversão, Crescimento, Autoridade, Conexão ou Publi. */

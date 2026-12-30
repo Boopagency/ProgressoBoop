@@ -144,7 +144,7 @@ Todas as migrations do repositório estão aplicadas no Supabase (a última é
   - Jobs do banco para o app: `pg_cron` → `private.run_instagram_job` →
     `/api/instagram/jobs`, com o segredo em `instagram_jobs_secret` (Vault)
     = `INSTAGRAM_JOBS_SECRET` (Vercel, Production).
-  - Agendados: renovar tokens (6h17), publicar (a cada 5 min) e coletar
+  - Agendados: marcar acessos vencidos (6h17), publicar (a cada 5 min) e coletar
     métricas (de hora em hora, aos 23 min).
   - Só funciona de verdade depois do app da Meta (ver Pendências).
 - **Financeiro do cliente no portal** (#94, renomeação #97): aba Financeiro,
@@ -247,9 +247,10 @@ pedir à pessoa uma sessão com os conectores.
 - Conectar o Instagram dos clientes: sem isso não há número próprio por formato.
 
 - **Instagram:**
-  - criar o app na Meta (Instagram → API com login do Instagram) e pôr
-    `INSTAGRAM_APP_ID` e `INSTAGRAM_APP_SECRET` na Vercel (passo a passo na
-    issue #89);
+  - o app na Meta já existe (login unificado; apps novos não têm mais o login
+    do Instagram, então o passo a passo da issue #89 mudou). Falta pôr
+    `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` (os do app da Meta) e
+    `INSTAGRAM_CONFIG_ID` na Vercel e testar com uma conta real;
   - convidar os clientes como testadores;
   - depois, a verificação da empresa e a análise do app, que pedem a
     política de privacidade do site cobrindo a integração.

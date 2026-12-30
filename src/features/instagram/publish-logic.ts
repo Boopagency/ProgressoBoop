@@ -2,8 +2,8 @@ import type { ContentFormat, ContentNetwork, ContentSlide, ContentStage } from "
 
 /*
  * Regras puras da publicação automática no Instagram (PR 2/3 da issue #89),
- * conforme a documentação da Meta ("Content Publishing", API do Instagram com
- * login do Instagram): contêiner em POST /{ig-user-id}/media, publicação em
+ * conforme a documentação da Meta ("Content Publishing", API do Instagram):
+ * contêiner em POST /{ig-user-id}/media, publicação em
  * POST /{ig-user-id}/media_publish, status do contêiner em
  * GET /{container-id}?fields=status_code e o limite em
  * GET /{ig-user-id}/content_publishing_limit.

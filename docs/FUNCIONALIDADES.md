@@ -1106,11 +1106,14 @@ post e no projeto aberto, o topo mostra o "voltar".
   tira o acesso (com confirmação); dar acesso de novo com o mesmo e-mail
   devolve.
 - **Instagram** (página do cliente, coluna da direita, e Feed do portal):
-  "Conectar Instagram" leva à tela de autorização do Instagram (leitura,
-  publicação e métricas de uma vez) e volta com "Conectado como @fulano",
-  a foto, o tipo da conta, quem conectou e até quando vale o acesso (o app
-  renova sozinho antes de vencer). Conta pessoal é recusada com o passo a
-  passo para virar profissional; permissão desmarcada aparece em "Faltou
+  "Conectar Instagram" leva ao login da Meta (com o Instagram ou o Facebook;
+  a pessoa escolhe o portfólio empresarial e a conta, e autoriza leitura,
+  publicação e métricas de uma vez) e volta com "Conectado como @fulano", a
+  foto, quem conectou e a validade do acesso (normalmente sem prazo; se
+  tiver, o cartão pede para reconectar nos últimos 10 dias). Conta pessoal
+  não aparece na Meta: o cartão explica como resolver. Se a pessoa liberar
+  várias contas, fica a do @ do cliente; sem o @ preenchido, o cartão pede
+  para preencher ou liberar uma só. Permissão que faltou aparece em "Faltou
   autorizar". "Reconectar" troca a conta; "Desconectar" apaga o acesso
   guardado. Conectar preenche o @ do feed. Sem o app da Meta configurado, o
   cartão diz "Integração com o Instagram não configurada". As métricas dos

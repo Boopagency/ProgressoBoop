@@ -159,7 +159,7 @@ async function recentMedia(supabase: SupabaseServerClient, clientId: string): Pr
   const account = await clientToken(supabase, clientId)
   if (!account) return { ok: false, error: "O Instagram do cliente não está conectado (ou a conexão venceu)." }
   let result = await accountMedia(account.userId, account.token, ACCOUNT_MEDIA_FIELDS, ACCOUNT_MEDIA_LIMIT)
-  // A documentação lista `caption` só para o login do Facebook: sem ela, pede de novo sem a legenda.
+  // Se a Meta recusar a `caption`, pede de novo sem a legenda.
   if (!result.ok && !result.network && !result.invalidToken) {
     result = await accountMedia(account.userId, account.token, ACCOUNT_MEDIA_FIELDS_NO_CAPTION, ACCOUNT_MEDIA_LIMIT)
   }

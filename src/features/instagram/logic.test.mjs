@@ -6,16 +6,15 @@ import { test } from "node:test"
 
 import {
   authorizeUrl,
-  cleanCode,
   connectNotice,
   deletionCode,
-  missingScopes,
-  parseLongToken,
-  parsePermissions,
-  parseProfile,
-  parseShortToken,
+  NO_EXPIRY_SECONDS,
+  parseAccessToken,
+  parseAccountDetails,
+  parseSharedAccounts,
   parseSignedRequest,
-  professionalAccountType,
+  parseTokenInfo,
+  pickAccount,
   readDeletionCode,
   returnPath,
   signState,
@@ -53,56 +52,68 @@ test("state com outra chave ou mexido é recusado", () => {
   assert.deepEqual(verifyState("", key, now), { ok: false, reason: "malformed" })
 })
 
-test("autorização pede leitura, publicação e métricas de uma vez", () => {
-  const url = new URL(authorizeUrl({ appId: "123", redirectUri: "https://admin.deumboop.com.br/api/instagram/callback", state: "s" }))
-  assert.equal(url.origin + url.pathname, "https://www.instagram.com/oauth/authorize")
-  assert.equal(url.searchParams.get("scope"), "instagram_business_basic,instagram_business_content_publish,instagram_business_manage_insights")
-  assert.equal(url.searchParams.get("response_type"), "code")
-  assert.equal(url.searchParams.get("redirect_uri"), "https://admin.deumboop.com.br/api/instagram/callback")
-})
-
-test("código sem o #_ do fim", () => {
-  assert.equal(cleanCode("AQBx#_"), "AQBx")
-  assert.equal(cleanCode("AQBx"), "AQBx")
-})
-
-test("só conta profissional passa", () => {
-  assert.equal(professionalAccountType("BUSINESS"), "business")
-  assert.equal(professionalAccountType("Media_Creator"), "media_creator")
-  assert.equal(professionalAccountType("PERSONAL"), null)
-  assert.equal(professionalAccountType(undefined), null)
-})
-
-test("respostas da Meta nos dois formatos", () => {
-  assert.deepEqual(parseShortToken({ access_token: "t", user_id: 1789, permissions: ["instagram_business_basic"] }), {
-    accessToken: "t",
-    userId: "1789",
-    permissions: ["instagram_business_basic"],
-  })
-  assert.deepEqual(parseShortToken({ data: [{ access_token: "t", user_id: "9", permissions: "a,b" }] }), {
-    accessToken: "t",
-    userId: "9",
-    permissions: ["a", "b"],
-  })
-  assert.equal(parseShortToken({ error_message: "x" }), null)
-  assert.deepEqual(parseLongToken({ access_token: "L", token_type: "bearer", expires_in: 5183944 }), { accessToken: "L", expiresIn: 5183944 })
-  assert.equal(parseLongToken({ access_token: "L" }), null)
-  assert.deepEqual(parsePermissions("a, b,a"), ["a", "b"])
-  assert.deepEqual(missingScopes(["instagram_business_basic"]), ["instagram_business_content_publish", "instagram_business_manage_insights"])
-})
-
-test("perfil do /me", () => {
-  assert.deepEqual(
-    parseProfile({ user_id: "1784", username: "boop.agencia", name: " Boop ", account_type: "Business", profile_picture_url: "https://cdn/x.jpg" }),
-    { userId: "1784", appUserId: null, username: "boop.agencia", name: "Boop", accountType: "business", pictureUrl: "https://cdn/x.jpg" }
+test("login unificado: configuração, volta e as duas opções de conta", () => {
+  const url = new URL(
+    authorizeUrl({ appId: "123", configId: "456", redirectUri: "https://admin.deumboop.com.br/api/instagram/callback", state: "s" })
   )
-  assert.equal(parseProfile({ user_id: "1", username: "nome com espaço" }), null)
+  assert.equal(url.origin + url.pathname, "https://www.facebook.com/dialog/oauth")
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    client_id: "123",
+    config_id: "456",
+    redirect_uri: "https://admin.deumboop.com.br/api/instagram/callback",
+    response_type: "code",
+    override_default_response_type: "true",
+    display: "popup",
+    prompt: "login",
+    state: "s",
+  })
+})
+
+test("token da troca do código", () => {
+  assert.equal(parseAccessToken({ access_token: "t", token_type: "bearer" }), "t")
+  assert.equal(parseAccessToken({ error: { message: "x" } }), null)
+  assert.equal(parseAccessToken(null), null)
+})
+
+test("debug_token: validade, permissões e só o token deste app", () => {
+  const data = { app_id: "123", is_valid: true, expires_at: 0, scopes: ["instagram_basic", "instagram_basic"], user_id: "9" }
+  assert.deepEqual(parseTokenInfo({ data }, "123", now), {
+    userId: "9",
+    expiresIn: NO_EXPIRY_SECONDS,
+    permissions: ["instagram_basic"],
+  })
+  const inOneHour = now / 1000 + 3600
+  assert.equal(parseTokenInfo({ data: { ...data, expires_at: inOneHour } }, "123", now)?.expiresIn, 3600)
+  assert.equal(parseTokenInfo({ data: { ...data, expires_at: now / 1000 - 1 } }, "123", now), null)
+  assert.equal(parseTokenInfo({ data: { ...data, is_valid: false } }, "123", now), null)
+  assert.equal(parseTokenInfo({ data }, "outro-app", now), null)
+  // A coluna do banco recebe segundos num integer do Postgres.
+  assert.ok(NO_EXPIRY_SECONDS < 2 ** 31)
+})
+
+test("contas liberadas: lê as válidas e escolhe a do cliente", () => {
+  const accounts = parseSharedAccounts({ data: [{ id: "1", username: "cafe.aurora" }, { id: "2", username: "Boop" }, { id: "3" }] })
+  assert.deepEqual(accounts, [{ id: "1", username: "cafe.aurora" }, { id: "2", username: "Boop" }])
+  assert.equal(parseSharedAccounts({ error: {} }), null)
+  assert.equal(pickAccount(accounts, "@boop").id, "2")
+  assert.equal(pickAccount(accounts, "outra"), "varias")
+  assert.equal(pickAccount(accounts, null), "varias")
+  assert.equal(pickAccount([accounts[0]], null).id, "1")
+  assert.equal(pickAccount([], "boop"), "sem-conta")
+})
+
+test("nome e foto da conta", () => {
+  assert.deepEqual(parseAccountDetails({ id: "1", name: " Boop ", profile_picture_url: "https://cdn/x.jpg" }), {
+    name: "Boop",
+    pictureUrl: "https://cdn/x.jpg",
+  })
+  assert.deepEqual(parseAccountDetails({ id: "1", profile_picture_url: "http://cdn/x.jpg" }), { name: null, pictureUrl: null })
 })
 
 test("avisos e volta para a tela de origem", () => {
   assert.equal(connectNotice("conectado")?.tone, "success")
   assert.equal(connectNotice("qualquer"), null)
-  assert.equal(returnPath("admin", "c1", "pessoal"), "/clientes/c1?instagram=pessoal#instagram")
+  assert.equal(returnPath("admin", "c1", "varias"), "/clientes/c1?instagram=varias#instagram")
   assert.equal(returnPath("portal", "c1", "conectado"), "/portal/feed?instagram=conectado&cliente=c1")
 })
 
